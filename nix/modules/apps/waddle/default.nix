@@ -14,6 +14,30 @@ in
 // {
   perSystem =
     { pkgs, lib, ... }:
+    let
+      # webrtc-sys downloads a prebuilt libwebrtc in its build script, which
+      # the Nix sandbox forbids. Fetch the same archive up front and point the
+      # build at it through LK_CUSTOM_WEBRTC. The tag must match WEBRTC_TAG in
+      # the webrtc-sys-build version pinned by waddle's apps/linux/Cargo.lock.
+      webrtcTag = "webrtc-a545de4";
+      webrtcPrebuilt =
+        {
+          x86_64-linux = {
+            arch = "x64";
+            hash = "sha256-4G9vkHbzD2vXruBOWSbcw2cBmNrWVDFJHy8FYvHVGJQ=";
+          };
+          aarch64-linux = {
+            arch = "arm64";
+            hash = "sha256-GsTPCRTgl5dQXvNfinKu5buWILakaucRX+q+rbcP9ig=";
+          };
+        }
+        .${pkgs.stdenv.hostPlatform.system} or null;
+      libwebrtc = pkgs.fetchzip {
+        url = "https://github.com/livekit/rust-sdks/releases/download/${webrtcTag}/webrtc-linux-${webrtcPrebuilt.arch}-release.zip";
+        inherit (webrtcPrebuilt) hash;
+        stripRoot = false;
+      };
+    in
     {
       packages = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
         waddle = pkgs.rustPlatform.buildRustPackage {
@@ -34,10 +58,20 @@ in
           buildInputs = with pkgs; [
             gtk4
             libadwaita
+            glib
+            libva
           ];
 
-          # reqwest's platform verifier needs a trust store in sandboxed tests.
-          env.SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+          env = {
+            # reqwest's platform verifier needs a trust store in sandboxed tests.
+            SSL_CERT_FILE = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+            LK_CUSTOM_WEBRTC = "${libwebrtc}/linux-${webrtcPrebuilt.arch}-release";
+            # libwebrtc.a links against Chromium's hermetic libc++, so webrtc-sys
+            # refuses to compile its C++ bridge with anything but clang 21+.
+            # rustPlatform's cargo hooks pin CXX_<target_with_underscores> to the
+            # default GCC; cc-rs consults the hyphenated form first, so this wins.
+            "CXX_${pkgs.stdenv.hostPlatform.rust.rustcTarget}" = "${pkgs.clangStdenv.cc}/bin/c++";
+          };
 
           postInstall = ''
             install -Dm644 apps/linux/data/social.waddle.Waddle.desktop \
