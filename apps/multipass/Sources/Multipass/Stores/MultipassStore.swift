@@ -17,6 +17,8 @@ final class MultipassStore: ObservableObject {
     @Published private(set) var credentialError: String?
     @Published private(set) var nearby: [PeerSummary] = []
     @Published private(set) var pairing: PairingStatus?
+    @Published private(set) var keyboardLink: KeyboardLinkStatus?
+    @Published private(set) var linkedKeyboards = 0
     @Published private(set) var message = ""
     @Published private(set) var events: [String] = []
     @Published private(set) var latestActivity = ""
@@ -43,6 +45,7 @@ final class MultipassStore: ObservableObject {
             self?.available = false
             self?.enabled = false
             self?.pairing = nil
+            self?.keyboardLink = nil
             self?.networkStatus = "Engine unavailable"
             self?.message = message
         }
@@ -74,6 +77,9 @@ final class MultipassStore: ObservableObject {
     }
     func confirmPairing(_ accept: Bool) { engine.send("confirm_pairing", values: ["accept": accept]) }
     func unpair() { engine.send("unpair") }
+    func linkKeyboard() { message = ""; engine.send("link_keyboard") }
+    func confirmKeyboardLink(_ accept: Bool) { engine.send("confirm_keyboard_link", values: ["accept": accept]) }
+    func forgetKeyboardLinks() { engine.send("forget_keyboard_links") }
     func setLocalSlot(_ slot: Int) { engine.send("set_slot", values: ["slot": slot]) }
     func setEnabled(_ value: Bool) {
         guard available, !value || canEnableSwitching else { return }
@@ -123,6 +129,12 @@ final class MultipassStore: ObservableObject {
             if let request = state.pairing, request.incoming, pairing?.incoming != true { presentWindow?() }
             pairing = state.pairing
         }
+        if state.keyboardLink != keyboardLink {
+            // The keyboard arrives here for confirmation; bring the window forward.
+            if let link = state.keyboardLink, link.incoming, keyboardLink?.incoming != true { presentWindow?() }
+            keyboardLink = state.keyboardLink
+        }
+        linkedKeyboards = state.linkedKeyboards
         enabled = state.enabled
         if enabled { requestInputMonitoring() }
         localSlot = state.localSlot

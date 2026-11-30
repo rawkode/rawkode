@@ -181,6 +181,7 @@ private struct PairingView: View {
                             Text("Open Multipass on \(peer.name) and connect both computers to the same local network.")
                                 .font(.callout).foregroundStyle(.secondary)
                         }
+                        KeyboardLinkView(store: store)
                         HStack {
                             Button(replacing ? "Cancel" : "Pair with a different computer…") {
                                 replacing.toggle()
@@ -224,6 +225,52 @@ private struct PairingView: View {
                 }
             }
         }
+    }
+}
+
+/// Links a keyboard whose Bluetooth address differs on each computer. Start it on
+/// the computer that has the keyboard, switch the keyboard, and confirm it on the other.
+private struct KeyboardLinkView: View {
+    @ObservedObject var store: MultipassStore
+
+    var body: some View {
+        if let link = store.keyboardLink {
+            HStack(spacing: 8) {
+                if link.locallyConfirmed || link.keyboard == nil { ProgressView().controlSize(.small) }
+                Text(Self.message(link)).font(.callout)
+                Spacer()
+                if !link.locallyConfirmed {
+                    Button("Cancel") { store.confirmKeyboardLink(false) }
+                }
+                if link.incoming, link.keyboard != nil, !link.locallyConfirmed {
+                    Button("Link keyboard") { store.confirmKeyboardLink(true) }
+                        .keyboardShortcut(.defaultAction)
+                }
+            }
+        } else {
+            HStack {
+                Text(store.linkedKeyboards > 0
+                     ? "\(store.linkedKeyboards) keyboard\(store.linkedKeyboards == 1 ? "" : "s") linked."
+                     : "If the keyboard doesn’t follow between computers, link it.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Spacer()
+                if store.linkedKeyboards > 0 {
+                    Button("Forget linked keyboards", action: store.forgetKeyboardLinks).buttonStyle(.link)
+                }
+                Button("Link keyboard…", action: store.linkKeyboard).disabled(!store.available)
+            }
+        }
+    }
+
+    private static func message(_ link: KeyboardLinkStatus) -> String {
+        let name = link.peerName
+        if link.incoming {
+            if link.locallyConfirmed { return "Finishing the keyboard link with \(name)…" }
+            guard let keyboard = link.keyboard else { return "\(name) is linking a keyboard. Switch it to this Mac." }
+            return "Keyboard \(keyboard) arrived. Link it with \(name)?"
+        }
+        guard let keyboard = link.keyboard else { return "Switch the keyboard to \(name), then confirm it there." }
+        return "Keyboard \(keyboard) left. Confirm it on \(name)."
     }
 }
 

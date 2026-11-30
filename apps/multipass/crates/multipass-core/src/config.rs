@@ -17,8 +17,34 @@ pub struct Settings {
     pub enabled: bool,
     #[serde(default)]
     pub keyboard_links: Vec<Vec<[u8; 6]>>,
+    /// Keyboards linked from the app. Tags are derived from the pairing key, so
+    /// these are cleared whenever the pairing changes.
+    #[serde(default)]
+    pub learned_keyboard_links: Vec<LearnedKeyboardLink>,
 }
+
+/// This computer's address for a keyboard, and that keyboard's tag on the paired computer.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LearnedKeyboardLink {
+    pub local: [u8; 6],
+    pub peer: Uuid,
+    pub remote_tag: [u8; 32],
+}
+
+/// Bound on stored links, so a misbehaving peer cannot grow the settings file.
+const LEARNED_LINK_LIMIT: usize = 16;
+
 impl Settings {
+    /// Record a keyboard linked from the app, replacing any earlier link for this address.
+    pub fn learn_keyboard_link(&mut self, link: LearnedKeyboardLink) {
+        self.learned_keyboard_links
+            .retain(|existing| existing.local != link.local);
+        if self.learned_keyboard_links.len() >= LEARNED_LINK_LIMIT {
+            self.learned_keyboard_links.remove(0);
+        }
+        self.learned_keyboard_links.push(link);
+    }
+
     pub fn link_keyboard(&mut self, addresses: &[String]) -> Result<()> {
         let mut link = addresses
             .iter()
@@ -50,17 +76,23 @@ impl Settings {
     pub(crate) fn keyboard_matches(
         &self,
         local: [u8; 6],
+        sender: Uuid,
         nonce: &[u8; 32],
         secret: &[u8; 32],
         key: &[u8; 32],
     ) -> bool {
-        let matches = |address| multipass_network::keyboard_key(address, nonce, secret) == *key;
+        let matches_tag =
+            |tag: &[u8; 32]| multipass_network::keyboard_key(tag, nonce, secret) == *key;
+        let matches = |address| matches_tag(&multipass_network::keyboard_tag(address, secret));
         matches(local)
             || slot_siblings(local).any(matches)
             || self
                 .keyboard_links
                 .iter()
                 .any(|group| group.contains(&local) && group.iter().copied().any(matches))
+            || self.learned_keyboard_links.iter().any(|link| {
+                link.local == local && link.peer == sender && matches_tag(&link.remote_tag)
+            })
     }
 }
 
@@ -102,6 +134,7 @@ impl Default for Settings {
             paired_peer: None,
             enabled: false,
             keyboard_links: Vec::new(),
+            learned_keyboard_links: Vec::new(),
         }
     }
 }
@@ -203,18 +236,26 @@ mod tests {
         let unrelated = [1, 2, 3, 4, 6, 6];
         let nonce = [3; 32];
         let secret = [4; 32];
-        let first_key = multipass_network::keyboard_key(first, &nonce, &secret);
-        let second_key = multipass_network::keyboard_key(second, &nonce, &secret);
-        assert!(settings.keyboard_matches(first, &nonce, &secret, &first_key));
-        assert!(!settings.keyboard_matches(first, &nonce, &secret, &second_key));
+        let key = |address| {
+            multipass_network::keyboard_key(
+                &multipass_network::keyboard_tag(address, &secret),
+                &nonce,
+                &secret,
+            )
+        };
+        let first_key = key(first);
+        let second_key = key(second);
+        let peer = Uuid::new_v4();
+        assert!(settings.keyboard_matches(first, peer, &nonce, &secret, &first_key));
+        assert!(!settings.keyboard_matches(first, peer, &nonce, &secret, &second_key));
 
         let addresses = ["01:02:03:04:05:06".into(), "09-08-07-06-05-04".into()];
         settings.link_keyboard(&addresses).unwrap();
         settings.link_keyboard(&addresses).unwrap();
         assert_eq!(settings.keyboard_links.len(), 1);
-        assert!(settings.keyboard_matches(first, &nonce, &secret, &second_key));
-        assert!(settings.keyboard_matches(second, &nonce, &secret, &first_key));
-        assert!(!settings.keyboard_matches(unrelated, &nonce, &secret, &first_key));
+        assert!(settings.keyboard_matches(first, peer, &nonce, &secret, &second_key));
+        assert!(settings.keyboard_matches(second, peer, &nonce, &secret, &first_key));
+        assert!(!settings.keyboard_matches(unrelated, peer, &nonce, &secret, &first_key));
     }
 
     #[test]
@@ -222,23 +263,68 @@ mod tests {
         let settings = Settings::default();
         let nonce = [3; 32];
         let secret = [4; 32];
-        let key = |address| multipass_network::keyboard_key(address, &nonce, &secret);
+        let peer = Uuid::new_v4();
+        let key = |address| {
+            multipass_network::keyboard_key(
+                &multipass_network::keyboard_tag(address, &secret),
+                &nonce,
+                &secret,
+            )
+        };
         let slot_one = [0xCA, 0xFE, 0x39, 0xE6, 0xC0, 0xA0];
         for remote in [
             [0xCA, 0xFE, 0x39, 0xE6, 0xC0, 0xA1],
             [0xCA, 0xFE, 0x39, 0xE6, 0xC0, 0xA2],
         ] {
-            assert!(settings.keyboard_matches(slot_one, &nonce, &secret, &key(remote)));
-            assert!(settings.keyboard_matches(remote, &nonce, &secret, &key(slot_one)));
+            assert!(settings.keyboard_matches(slot_one, peer, &nonce, &secret, &key(remote)));
+            assert!(settings.keyboard_matches(remote, peer, &nonce, &secret, &key(slot_one)));
         }
         for unrelated in [
             [0xCA, 0xFE, 0x39, 0xE6, 0xC0, 0xA3],
             [0xCA, 0xFE, 0x39, 0xE6, 0xC1, 0xA0],
         ] {
-            assert!(!settings.keyboard_matches(slot_one, &nonce, &secret, &key(unrelated)));
+            assert!(!settings.keyboard_matches(slot_one, peer, &nonce, &secret, &key(unrelated)));
         }
         let edge = [0, 0, 0, 0, 0, 0xFF];
-        assert!(settings.keyboard_matches(edge, &nonce, &secret, &key([0, 0, 0, 0, 0, 0xFE])));
+        assert!(settings.keyboard_matches(
+            edge,
+            peer,
+            &nonce,
+            &secret,
+            &key([0, 0, 0, 0, 0, 0xFE])
+        ));
+    }
+
+    #[test]
+    fn learned_links_match_only_the_linked_address_and_peer() {
+        let mut settings = Settings::default();
+        let (local, remote, other) = ([1; 6], [9; 6], [2; 6]);
+        let (nonce, secret, peer) = ([3; 32], [4; 32], Uuid::new_v4());
+        let remote_tag = multipass_network::keyboard_tag(remote, &secret);
+        let key = multipass_network::keyboard_key(&remote_tag, &nonce, &secret);
+        assert!(!settings.keyboard_matches(local, peer, &nonce, &secret, &key));
+        settings.learn_keyboard_link(LearnedKeyboardLink {
+            local,
+            peer,
+            remote_tag,
+        });
+        settings.learn_keyboard_link(LearnedKeyboardLink {
+            local,
+            peer,
+            remote_tag,
+        });
+        assert_eq!(settings.learned_keyboard_links.len(), 1);
+        assert!(settings.keyboard_matches(local, peer, &nonce, &secret, &key));
+        assert!(!settings.keyboard_matches(other, peer, &nonce, &secret, &key));
+        assert!(!settings.keyboard_matches(local, Uuid::new_v4(), &nonce, &secret, &key));
+        for index in 0..=LEARNED_LINK_LIMIT as u8 {
+            settings.learn_keyboard_link(LearnedKeyboardLink {
+                local: [index, 0, 0, 0, 0, 7],
+                peer,
+                remote_tag,
+            });
+        }
+        assert_eq!(settings.learned_keyboard_links.len(), LEARNED_LINK_LIMIT);
     }
 
     #[test]

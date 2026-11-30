@@ -33,6 +33,14 @@ pub enum Command {
     },
     /// Forget the pairing key.
     Unpair,
+    /// Start linking the keyboard connected here with the paired computer.
+    LinkKeyboard,
+    /// Confirm the keyboard that arrived for a link, or cancel the link in progress.
+    ConfirmKeyboardLink {
+        accept: bool,
+    },
+    /// Forget keyboards linked from the app.
+    ForgetKeyboardLinks,
     Suspend,
     Resume,
     Shutdown,
@@ -44,6 +52,16 @@ pub struct PairingStatus {
     pub peer_name: String,
     pub code: Option<String>,
     pub incoming: bool,
+    pub locally_confirmed: bool,
+}
+
+/// A keyboard link in progress. `incoming` is true on the computer the keyboard
+/// moves to; `keyboard` is the address that arrived there, awaiting confirmation.
+#[derive(Clone, Serialize, PartialEq)]
+pub struct KeyboardLinkStatus {
+    pub peer_name: String,
+    pub incoming: bool,
+    pub keyboard: Option<String>,
     pub locally_confirmed: bool,
 }
 
@@ -71,6 +89,8 @@ pub struct State {
     pub peers: usize,
     pub nearby: Vec<PeerSummary>,
     pub pairing: Option<PairingStatus>,
+    pub keyboard_link: Option<KeyboardLinkStatus>,
+    pub linked_keyboards: usize,
     pub last_event: String,
     pub handoff: Option<Handoff>,
 }

@@ -39,6 +39,7 @@ class MultipassWindow(Gtk.ApplicationWindow):
         self.confirmed_state = None
         self.pairing = None
         self.pairing_dialog = None
+        self.keyboard_link = None
         self.pair_buttons = []
         self.engine = EngineClient(engine_path, self.receive, self.failed, dispatch)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
@@ -87,6 +88,24 @@ class MultipassWindow(Gtk.ApplicationWindow):
         self.forget = Gtk.Button(label="Forget pairing", visible=False)
         paired_row.append(self.forget)
         box.append(paired_row)
+        link_row = Gtk.Box(spacing=12)
+        self.link_status = Gtk.Label(xalign=0, hexpand=True, wrap=True)
+        link_row.append(self.link_status)
+        self.forget_links = Gtk.Button(label="Forget linked keyboards", visible=False)
+        self.forget_links.connect("clicked", lambda _: self.engine.send("forget_keyboard_links"))
+        link_row.append(self.forget_links)
+        self.cancel_link = Gtk.Button(label="Cancel", visible=False)
+        self.cancel_link.connect("clicked", lambda _: self.engine.send("confirm_keyboard_link", accept=False))
+        link_row.append(self.cancel_link)
+        self.confirm_link = Gtk.Button(label="Link keyboard", visible=False)
+        self.confirm_link.add_css_class("suggested-action")
+        self.confirm_link.connect("clicked", lambda _: self.engine.send("confirm_keyboard_link", accept=True))
+        link_row.append(self.confirm_link)
+        self.start_link = Gtk.Button(label="Link keyboard…")
+        self.start_link.connect("clicked", lambda _: self.engine.send("link_keyboard"))
+        link_row.append(self.start_link)
+        self.link_row = link_row
+        box.append(link_row)
         label("Nearby computers", True)
         self.peers = Gtk.ListBox()
         self.peers.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -126,6 +145,8 @@ class MultipassWindow(Gtk.ApplicationWindow):
         self.confirm_slot.set_sensitive(available and self.slot_request is None)
         self.confirm_slot.set_visible(not self.slot_confirmed or self.slot_dirty)
         self.forget.set_sensitive(available and self.pairing is None)
+        for widget in (self.start_link, self.forget_links, self.cancel_link, self.confirm_link):
+            widget.set_sensitive(available)
         for widget in self.pair_buttons:
             widget.set_sensitive(available and self.pairing is None and not self.credential_error)
         app = self.get_application()
@@ -217,6 +238,7 @@ class MultipassWindow(Gtk.ApplicationWindow):
         self.available = False
         self.set_actions(False)
         self.render_pairing(None)
+        self.keyboard_link = None
         self.network.set_text("Engine unavailable")
         self.result.add_css_class("error")
         self.result.set_visible(True)
@@ -234,6 +256,50 @@ class MultipassWindow(Gtk.ApplicationWindow):
             if not isinstance(peer, dict) or not isinstance(peer.get("id"), str) or not isinstance(peer.get("name"), str):
                 raise ValueError("Invalid peer")
         return [{"id": peer["id"], "name": peer["name"]} for peer in value]
+
+    @staticmethod
+    def validate_keyboard_link(value):
+        if value is None:
+            return None
+        if not isinstance(value, dict) or not isinstance(value.get("peer_name"), str) \
+                or type(value.get("incoming")) is not bool or type(value.get("locally_confirmed")) is not bool:
+            raise ValueError("Invalid keyboard link state")
+        keyboard = value.get("keyboard")
+        if keyboard is not None and not isinstance(keyboard, str):
+            raise ValueError("Invalid keyboard link address")
+        return {"peer_name": value["peer_name"], "incoming": value["incoming"], "keyboard": keyboard,
+                "locally_confirmed": value["locally_confirmed"]}
+
+    @staticmethod
+    def link_message(link, linked):
+        """Describe the keyboard link step for this computer."""
+        if link is None:
+            if linked:
+                return f"{linked} keyboard{'s' if linked != 1 else ''} linked."
+            return "If the keyboard doesn’t follow between computers, link it."
+        name = link["peer_name"]
+        if link["incoming"]:
+            if link["locally_confirmed"]:
+                return f"Finishing the keyboard link with {name}…"
+            if link["keyboard"] is None:
+                return f"{name} is linking a keyboard. Switch it to this computer."
+            return f"Keyboard {link['keyboard']} arrived. Link it with {name}?"
+        if link["keyboard"] is None:
+            return f"Switch the keyboard to {name}, then confirm it there."
+        return f"Keyboard {link['keyboard']} left. Confirm it on {name}."
+
+    def render_keyboard_link(self, link, linked, paired):
+        self.link_row.set_visible(paired)
+        self.link_status.set_text(self.link_message(link, linked))
+        self.start_link.set_visible(link is None)
+        self.forget_links.set_visible(link is None and linked > 0)
+        self.cancel_link.set_visible(link is not None and not link["locally_confirmed"])
+        self.confirm_link.set_visible(
+            link is not None and link["incoming"] and link["keyboard"] is not None and not link["locally_confirmed"]
+        )
+        if link is not None and link["incoming"] and (self.keyboard_link is None or not self.keyboard_link["incoming"]):
+            self.present()
+        self.keyboard_link = link
 
     @staticmethod
     def validate_pairing(value):
@@ -263,6 +329,10 @@ class MultipassWindow(Gtk.ApplicationWindow):
                     raise ValueError("Invalid state")
                 nearby = self.validate_nearby(state["nearby"])
                 pairing = self.validate_pairing(state["pairing"])
+                keyboard_link = self.validate_keyboard_link(state.get("keyboard_link"))
+                linked_keyboards = state.get("linked_keyboards", 0)
+                if type(linked_keyboards) is not int or linked_keyboards < 0:
+                    raise ValueError("Invalid linked keyboard count")
                 paired_peer = state.get("paired_peer")
                 self.paired_peer = self.validate_nearby([paired_peer])[0] if paired_peer is not None else None
                 self.paired_state = state["paired"]
@@ -286,6 +356,7 @@ class MultipassWindow(Gtk.ApplicationWindow):
                     self.forget.set_visible(state["paired"])
                     self.render_peers(nearby)
                     self.render_pairing(pairing)
+                    self.render_keyboard_link(keyboard_link, linked_keyboards, state["paired"])
                     handoff = state.get("handoff")
                     activity = state["last_event"]
                     self.activity.set_text(activity)

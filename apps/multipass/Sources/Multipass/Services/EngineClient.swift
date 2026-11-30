@@ -13,6 +13,13 @@ struct PairingStatus: Decodable, Equatable {
     let locallyConfirmed: Bool
 }
 
+struct KeyboardLinkStatus: Decodable, Equatable {
+    let peerName: String
+    let incoming: Bool
+    let keyboard: String?
+    let locallyConfirmed: Bool
+}
+
 struct HandoffActivity: Decodable, Equatable {
     let message: String
     let occurredAt: TimeInterval
@@ -34,6 +41,8 @@ struct EngineState: Decodable {
     let peers: Int
     let nearby: [PeerSummary]
     let pairing: PairingStatus?
+    let keyboardLink: KeyboardLinkStatus?
+    let linkedKeyboards: Int
     let lastEvent: String
     let handoff: HandoffActivity?
 }
@@ -175,7 +184,7 @@ final class EngineClient {
         }
         switch event.type {
         case "state":
-            guard let state = event.state, (1...3).contains(state.localSlot), state.peers >= 0 else { failAndStop("Incomplete engine state."); return }
+            guard let state = event.state, (1...3).contains(state.localSlot), state.peers >= 0, state.linkedKeyboards >= 0 else { failAndStop("Incomplete engine state."); return }
             onState?(state)
         case "result":
             guard let ok = event.ok, let message = event.message else { failAndStop("Incomplete engine result."); return }

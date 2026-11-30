@@ -21,6 +21,13 @@ internal sealed class MainWindow : Form
     private readonly Button replace = new() { Text = "Pair with a different computer…", AutoSize = true, Visible = false };
     private readonly Label replacementNotice = new() { AutoSize = true, MaximumSize = new Size(480, 0), Text = "Completing a new pairing replaces the current pairing.", Visible = false };
     private readonly Button forget = new() { Text = "Forget pairing", AutoSize = true, Visible = false };
+    private readonly Label keyboardLink = new() { AutoSize = true, MaximumSize = new Size(480, 0), UseMnemonic = false, Margin = new Padding(3, 8, 3, 3) };
+    private readonly Button startLink = new() { Text = "Link keyboard…", AutoSize = true };
+    private readonly Button confirmLink = new() { Text = "Link keyboard", AutoSize = true, Visible = false };
+    private readonly Button cancelLink = new() { Text = "Cancel", AutoSize = true, Visible = false };
+    private readonly Button forgetLinks = new() { Text = "Forget linked keyboards", AutoSize = true, Visible = false };
+    private readonly FlowLayoutPanel linkRow = new() { AutoSize = true, WrapContents = false };
+    private bool keyboardLinkIncoming;
     private readonly FlowLayoutPanel peers = new() { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false };
     private readonly Label peersPlaceholder = new() { AutoSize = true, MaximumSize = new Size(480, 0), Text = "Open Multipass on the other computer and connect both computers to the same local network. If it still doesn’t appear, check the firewall on both computers." };
     private readonly List<Button> pairButtons = [];
@@ -70,6 +77,9 @@ internal sealed class MainWindow : Form
         var pairedRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
         pairedRow.Controls.AddRange([replace, forget]);
         layout.Controls.Add(pairedRow);
+        layout.Controls.Add(keyboardLink);
+        linkRow.Controls.AddRange([startLink, confirmLink, cancelLink, forgetLinks]);
+        layout.Controls.Add(linkRow);
         layout.Controls.Add(replacementNotice);
         peers.Controls.Add(peersPlaceholder);
         layout.Controls.Add(peers);
@@ -120,6 +130,10 @@ internal sealed class MainWindow : Form
                 MessageBoxDefaultButton.Button2) == DialogResult.OK)
                 await engine.SendAsync("unpair");
         };
+        startLink.Click += async (_, _) => { if (engineAvailable) await engine.SendAsync("link_keyboard"); };
+        confirmLink.Click += async (_, _) => { if (engineAvailable) await engine.SendAsync("confirm_keyboard_link", "accept", true); };
+        cancelLink.Click += async (_, _) => { if (engineAvailable) await engine.SendAsync("confirm_keyboard_link", "accept", false); };
+        forgetLinks.Click += async (_, _) => { if (engineAvailable) await engine.SendAsync("forget_keyboard_links"); };
         engine.Received += value => OnUi(() => Receive(value));
         engine.Failed += message => OnUi(() => Fail(message));
         SetActions(false);
@@ -162,6 +176,40 @@ internal sealed class MainWindow : Form
         replacementNotice.Visible = available && paired && replacing && pairingKey is null;
         peers.Visible = available && !credentialsUnavailable && (!paired || replacing) && pairingKey is null;
         foreach (var button in pairButtons) button.Enabled = available && !credentialsUnavailable;
+        startLink.Enabled = confirmLink.Enabled = cancelLink.Enabled = forgetLinks.Enabled = available;
+        keyboardLink.Visible = linkRow.Visible = paired;
+    }
+    /// Links a keyboard whose Bluetooth address differs on each computer. It starts on the
+    /// computer that has the keyboard and is confirmed on the computer it moves to.
+    private void RenderKeyboardLink(JsonElement link, int linked)
+    {
+        if (link.ValueKind == JsonValueKind.Null)
+        {
+            keyboardLinkIncoming = false;
+            keyboardLink.Text = linked > 0
+                ? $"{linked} keyboard{(linked == 1 ? "" : "s")} linked."
+                : "If the keyboard doesn’t follow between computers, link it.";
+            startLink.Visible = true;
+            forgetLinks.Visible = linked > 0;
+            confirmLink.Visible = cancelLink.Visible = false;
+            return;
+        }
+        var name = link.GetProperty("peer_name").GetString() ?? throw new FormatException("Invalid keyboard link");
+        var incoming = link.GetProperty("incoming").GetBoolean();
+        var confirmed = link.GetProperty("locally_confirmed").GetBoolean();
+        var keyboardElement = link.GetProperty("keyboard");
+        var keyboard = keyboardElement.ValueKind == JsonValueKind.Null ? null : keyboardElement.GetString();
+        keyboardLink.Text = incoming
+            ? confirmed ? $"Finishing the keyboard link with {name}…"
+                : keyboard is null ? $"{name} is linking a keyboard. Switch it to this computer."
+                : $"Keyboard {keyboard} arrived. Link it with {name}?"
+            : keyboard is null ? $"Switch the keyboard to {name}, then confirm it there."
+                : $"Keyboard {keyboard} left. Confirm it on {name}.";
+        startLink.Visible = forgetLinks.Visible = false;
+        cancelLink.Visible = !confirmed;
+        confirmLink.Visible = incoming && keyboard is not null && !confirmed;
+        if (incoming && !keyboardLinkIncoming) ShowWindow();
+        keyboardLinkIncoming = incoming;
     }
     private void Fail(string message)
     {
@@ -300,6 +348,9 @@ internal sealed class MainWindow : Form
                         RenderPeers();
                         var pairingElement = state.GetProperty("pairing");
                         RenderPairing(pairingElement.ValueKind == JsonValueKind.Null ? null : pairingElement);
+                        var linkedKeyboards = state.GetProperty("linked_keyboards").GetInt32();
+                        if (linkedKeyboards < 0) throw new FormatException("Invalid linked keyboard count");
+                        RenderKeyboardLink(state.GetProperty("keyboard_link"), linkedKeyboards);
                         var latestActivity = state.GetProperty("last_event").GetString();
                         var latestHandoff = state.GetProperty("handoff");
                         string? handoffMessage = null;

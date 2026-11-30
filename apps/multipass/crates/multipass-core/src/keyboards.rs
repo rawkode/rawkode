@@ -119,7 +119,7 @@ impl Keyboards {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use multipass_network::keyboard_key;
+    use multipass_network::{keyboard_key, keyboard_tag};
 
     #[test]
     fn baseline_and_error_reset_do_not_synthesize_moves() {
@@ -235,10 +235,10 @@ mod tests {
         let match_count = arrivals
             .iter()
             .filter(|(address, _)| {
-                let key = keyboard_key(*address, &nonce, &secret);
+                let key = keyboard_key(&keyboard_tag(*address, &secret), &nonce, &secret);
                 source
                     .recent_departures()
-                    .any(|left| keyboard_key(left, &nonce, &secret) == key)
+                    .any(|left| keyboard_key(&keyboard_tag(left, &secret), &nonce, &secret) == key)
             })
             .count();
         assert_eq!(match_count, 1);

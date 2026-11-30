@@ -13,7 +13,7 @@ use std::{
     fmt,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV6},
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex,
     },
     time::{Duration, Instant},
@@ -31,7 +31,7 @@ use x25519_dalek::{PublicKey, StaticSecret};
 use zeroize::Zeroizing;
 
 const SERVICE: &str = "_multipass._tcp.local.";
-const VERSION: u8 = 5;
+const VERSION: u8 = 6;
 const FRAME_MAX: usize = 4096;
 const SESSION_LIMIT: usize = 64;
 const FANOUT_LIMIT: usize = 32;
@@ -44,6 +44,8 @@ const DECISION_TIMEOUT: Duration = Duration::from_secs(120);
 /// still see the keyboard for a moment after it moved, so this leaves time for
 /// its departure to register before the mouse follows.
 pub const CLAIM_WINDOW: Duration = Duration::from_secs(8);
+/// Bound for a keyboard link: moving the keyboard and confirming on the other computer.
+pub const LINK_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Debug)]
 pub struct Lease {
@@ -110,6 +112,24 @@ impl fmt::Debug for PairingEvent {
     }
 }
 
+/// Progress of linking one keyboard's per-computer Bluetooth addresses. The
+/// computer that starts the link is the source; the keyboard moves to the other.
+#[derive(Debug)]
+pub enum LinkEvent {
+    /// The paired computer `sender` started a link; wait for its keyboard to arrive here.
+    Offered { session: u64, sender: Uuid },
+    /// The other computer confirmed its keyboard; answer with this computer's tag.
+    Accepted { session: u64 },
+    /// Both computers confirmed. `remote_tag` identifies the keyboard on `peer`.
+    Completed {
+        session: u64,
+        peer: Uuid,
+        remote_tag: [u8; 32],
+    },
+    /// The link ended without storing anything.
+    Failed { session: u64, message: String },
+}
+
 #[derive(Debug)]
 pub enum NetworkEvent {
     Status(String),
@@ -126,6 +146,7 @@ pub enum NetworkEvent {
         source: Uuid,
     },
     Pairing(PairingEvent),
+    Link(LinkEvent),
 }
 struct Announcement {
     slot: u8,
@@ -135,6 +156,7 @@ struct Announcement {
 enum WorkerCommand {
     Announce(Announcement),
     Pair(Uuid),
+    Link(Uuid, u64),
 }
 #[derive(Clone)]
 struct Peer {
@@ -145,12 +167,18 @@ struct Peer {
 type Secret = Arc<Mutex<Option<Zeroizing<[u8; 32]>>>>;
 type Decision = watch::Sender<Option<bool>>;
 type PairingSlot = Arc<Mutex<Option<Decision>>>;
+/// `Some(Some(tag))` confirms the link with this computer's keyboard tag; `Some(None)` cancels it.
+type LinkAnswer = Option<Option<[u8; 32]>>;
+type LinkSlot = Arc<Mutex<Option<watch::Sender<LinkAnswer>>>>;
 #[derive(Clone)]
 struct Context {
     id: Uuid,
     name: String,
     secret: Secret,
     pairing: PairingSlot,
+    link: LinkSlot,
+    /// Identifies each keyboard link so late events from an earlier one can be ignored.
+    link_sessions: Arc<AtomicU64>,
     stopped: Arc<AtomicBool>,
     events: mpsc::UnboundedSender<NetworkEvent>,
 }
@@ -163,6 +191,19 @@ impl Context {
             message: message.into(),
         }));
     }
+    fn link_failed(&self, session: u64, message: impl Into<String>) {
+        self.emit(NetworkEvent::Link(LinkEvent::Failed {
+            session,
+            message: message.into(),
+        }));
+    }
+    fn secret(&self) -> Result<Zeroizing<[u8; 32]>> {
+        self.secret
+            .lock()
+            .map_err(|_| anyhow::anyhow!("Secret unavailable"))?
+            .clone()
+            .context("Pair your computers first")
+    }
 }
 
 pub struct Network {
@@ -171,6 +212,8 @@ pub struct Network {
     stopped: Arc<AtomicBool>,
     secret: Secret,
     pairing: PairingSlot,
+    link: LinkSlot,
+    link_sessions: Arc<AtomicU64>,
     worker: Option<JoinHandle<()>>,
     daemon: ServiceDaemon,
 }
@@ -215,11 +258,15 @@ impl Network {
         let stopped = Arc::new(AtomicBool::new(false));
         let secret: Secret = Arc::new(Mutex::new(secret.map(Zeroizing::new)));
         let pairing: PairingSlot = Arc::new(Mutex::new(None));
+        let link: LinkSlot = Arc::new(Mutex::new(None));
+        let link_sessions = Arc::new(AtomicU64::new(1));
         let context = Context {
             id: node_id,
             name,
             secret: secret.clone(),
             pairing: pairing.clone(),
+            link: link.clone(),
+            link_sessions: link_sessions.clone(),
             stopped: stopped.clone(),
             events,
         };
@@ -262,6 +309,14 @@ impl Network {
                             Some(_) => context.pairing_failed("Too many connections; try again in a moment"),
                             None => context.pairing_failed("That computer is no longer visible on the network"),
                         },
+                        WorkerCommand::Link(id, session) => match peers.values().find(|peer| peer.id == id).cloned() {
+                            Some(peer) if sessions.len() < SESSION_LIMIT => {
+                                let context = context.clone();
+                                sessions.spawn(async move { initiate_link(peer, session, context).await; });
+                            },
+                            Some(_) => context.link_failed(session, "Too many connections; try again in a moment"),
+                            None => context.link_failed(session, "The paired computer is not visible on the network"),
+                        },
                     },
                     event = browse.recv_async() => match event {
                         Ok(ServiceEvent::ServiceResolved(info)) => {
@@ -294,6 +349,8 @@ impl Network {
                 stopped,
                 secret,
                 pairing,
+                link,
+                link_sessions,
                 worker: Some(worker),
                 daemon,
             },
@@ -337,6 +394,31 @@ impl Network {
             Ok(slot) => slot
                 .as_ref()
                 .is_some_and(|decision| decision.send(Some(accept)).is_ok()),
+            Err(_) => false,
+        }
+    }
+    /// Start linking a keyboard with the paired computer `peer`. Progress arrives
+    /// as `LinkEvent`s carrying the returned session.
+    pub fn link(&self, peer: Uuid) -> Result<u64> {
+        if self.stopped.load(Ordering::Acquire) {
+            bail!("Discovery is not running");
+        }
+        if !self.secret.lock().map(|s| s.is_some()).unwrap_or(false) {
+            bail!("Pair your computers first");
+        }
+        let session = self.link_sessions.fetch_add(1, Ordering::Relaxed);
+        self.commands
+            .try_send(WorkerCommand::Link(peer, session))
+            .map_err(|_| anyhow::anyhow!("Multipass is busy; try again in a moment"))?;
+        Ok(session)
+    }
+    /// Answer the keyboard link in progress with this computer's keyboard tag, or
+    /// `None` to cancel. Returns false when no link is in progress.
+    pub fn answer_link(&self, tag: Option<[u8; 32]>) -> bool {
+        match self.link.lock() {
+            Ok(slot) => slot
+                .as_ref()
+                .is_some_and(|answer| answer.send(Some(tag)).is_ok()),
             Err(_) => false,
         }
     }
@@ -572,11 +654,22 @@ fn move_receipt(claim: &Claim, secret: &[u8; 32]) -> Hmac<Sha256> {
     mac
 }
 
-pub fn keyboard_key(address: [u8; 6], nonce: &[u8; 32], secret: &[u8; 32]) -> [u8; 32] {
+/// A stable identifier for one keyboard address under this pairing. Linked
+/// computers exchange tags instead of Bluetooth addresses, which never cross
+/// the network; a tag means nothing without the pairing key.
+pub fn keyboard_tag(address: [u8; 6], secret: &[u8; 32]) -> [u8; 32] {
     let mut mac = Hmac::<Sha256>::new_from_slice(secret).expect("HMAC accepts 32 byte keys");
-    mac.update(b"multipass-keyboard-address");
-    mac.update(nonce);
+    mac.update(b"multipass-keyboard-tag\0");
     mac.update(&address);
+    mac.finalize().into_bytes().into()
+}
+
+/// The per-claim keyboard identifier: a keyboard tag bound to the receiver's challenge.
+pub fn keyboard_key(tag: &[u8; 32], nonce: &[u8; 32], secret: &[u8; 32]) -> [u8; 32] {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret).expect("HMAC accepts 32 byte keys");
+    mac.update(b"multipass-keyboard-key\0");
+    mac.update(nonce);
+    mac.update(tag);
     mac.finalize().into_bytes().into()
 }
 
@@ -593,7 +686,7 @@ fn sign(
         sender,
         receiver: challenge.receiver,
         slot,
-        key: keyboard_key(keyboard, &challenge.nonce, secret),
+        key: keyboard_key(&keyboard_tag(keyboard, secret), &challenge.nonce, secret),
         nonce: challenge.nonce,
         signature: [0; 32],
     };
@@ -675,6 +768,7 @@ async fn handle_connection(mut stream: TcpStream, context: Context) -> Result<()
             .await?
         }
         "pair_offer" => respond_pairing(stream, first, context).await,
+        "link_offer" => respond_link(stream, first, challenge, context).await,
         _ => bail!("Unknown frame"),
     }
 }
@@ -1112,6 +1206,264 @@ async fn finish_pairing(
     Ok(())
 }
 
+// ---------------------------------------------------------------------------
+// Keyboard links. The source computer offers a link; the person moves the
+// keyboard to the other computer and confirms it there. Each side then sends
+// the tag of its own address for that keyboard. Every frame is authenticated
+// with the pairing key and bound to the listener's challenge, its direction
+// (`kind`), and both computers.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LinkFrame {
+    kind: String,
+    version: u8,
+    sender: Uuid,
+    receiver: Uuid,
+    tag: [u8; 32],
+    signature: [u8; 32],
+}
+impl LinkFrame {
+    fn mac(&self, nonce: &[u8; 32], secret: &[u8; 32]) -> Hmac<Sha256> {
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret).expect("HMAC accepts 32 byte keys");
+        mac.update(b"multipass-keyboard-link\0");
+        mac.update(self.kind.as_bytes());
+        mac.update(&[0, self.version]);
+        mac.update(self.sender.as_bytes());
+        mac.update(self.receiver.as_bytes());
+        mac.update(nonce);
+        mac.update(&self.tag);
+        mac
+    }
+    /// `sender` is always the computer that offered the link, and `receiver` the listener.
+    fn new(
+        kind: &str,
+        sender: Uuid,
+        receiver: Uuid,
+        tag: [u8; 32],
+        nonce: &[u8; 32],
+        secret: &[u8; 32],
+    ) -> Self {
+        let mut frame = Self {
+            kind: kind.into(),
+            version: VERSION,
+            sender,
+            receiver,
+            tag,
+            signature: [0; 32],
+        };
+        frame.signature = frame.mac(nonce, secret).finalize().into_bytes().into();
+        frame
+    }
+    /// Parse and authenticate a frame of one of `kinds` for this session.
+    fn verify(
+        data: &[u8],
+        kinds: &[&str],
+        sender: Uuid,
+        receiver: Uuid,
+        nonce: &[u8; 32],
+        secret: &[u8; 32],
+    ) -> Result<Self> {
+        let frame: Self = serde_json::from_slice(data)?;
+        if !kinds.contains(&frame.kind.as_str())
+            || frame.version != VERSION
+            || frame.sender != sender
+            || frame.receiver != receiver
+            || sender == receiver
+        {
+            bail!("Invalid keyboard link frame");
+        }
+        frame
+            .mac(nonce, secret)
+            .verify_slice(&frame.signature)
+            .map_err(|_| anyhow::anyhow!("Keyboard link authentication failed"))?;
+        Ok(frame)
+    }
+}
+struct LinkGuard(LinkSlot);
+impl Drop for LinkGuard {
+    fn drop(&mut self) {
+        if let Ok(mut slot) = self.0.lock() {
+            *slot = None;
+        }
+    }
+}
+/// Bind the frames after an offer to both computers' nonces, so neither side
+/// accepts replies recorded from an earlier link.
+fn link_session(listener: &[u8; 32], initiator: &[u8; 32]) -> [u8; 32] {
+    let mut hash = Sha256::new();
+    hash.update(b"multipass-keyboard-link-session\0");
+    hash.update(listener);
+    hash.update(initiator);
+    hash.finalize().into()
+}
+fn claim_link(context: &Context) -> Option<(LinkGuard, watch::Receiver<LinkAnswer>)> {
+    let mut slot = context.link.lock().ok()?;
+    if slot.is_some() {
+        return None;
+    }
+    let (sender, receiver) = watch::channel(None);
+    *slot = Some(sender);
+    Some((LinkGuard(context.link.clone()), receiver))
+}
+/// Wait for this person's answer. `Ok(None)` means they cancelled.
+async fn link_answer(answer: &mut watch::Receiver<LinkAnswer>) -> Result<Option<[u8; 32]>> {
+    loop {
+        answer
+            .changed()
+            .await
+            .map_err(|_| anyhow::anyhow!("Keyboard link cancelled"))?;
+        if let Some(value) = *answer.borrow_and_update() {
+            return Ok(value);
+        }
+    }
+}
+
+async fn initiate_link(peer: Peer, session: u64, context: Context) {
+    let Some((_guard, mut answer)) = claim_link(&context) else {
+        context.link_failed(
+            session,
+            "Finish the keyboard link already in progress first",
+        );
+        return;
+    };
+    let name = peer.name.clone();
+    let result = timeout(LINK_TIMEOUT, async {
+        let secret = context.secret()?;
+        let mut stream = timeout(EXCHANGE_TIMEOUT, connect_any(&peer.addresses))
+            .await
+            .context("Cannot connect to the paired computer")?
+            .context("Cannot connect to the paired computer")?;
+        let challenge: Challenge = serde_json::from_slice(
+            &timeout(EXCHANGE_TIMEOUT, read_frame(&mut stream))
+                .await
+                .context("The paired computer did not respond in time")??,
+        )?;
+        if challenge.version != VERSION || challenge.receiver != peer.id || peer.id == context.id
+        {
+            bail!("The paired computer runs an incompatible Multipass version");
+        }
+        let (sender, receiver) = (context.id, peer.id);
+        let mut initiator_nonce = [0; 32];
+        rand::rngs::OsRng.try_fill_bytes(&mut initiator_nonce)?;
+        // The offer carries this computer's nonce in its tag field.
+        let offer = LinkFrame::new("link_offer", sender, receiver, initiator_nonce, &challenge.nonce, &secret);
+        write_json(&mut stream, &offer).await?;
+        let nonce = link_session(&challenge.nonce, &initiator_nonce);
+        let frame = |kind, tag| LinkFrame::new(kind, sender, receiver, tag, &nonce, &secret);
+        let remote_tag = tokio::select! {
+            data = read_frame(&mut stream) => {
+                let data = data.with_context(|| format!("Connection to {name} was lost"))?;
+                let reply = LinkFrame::verify(&data, &["link_accept", "link_reject", "link_busy"], sender, receiver, &nonce, &secret)?;
+                match reply.kind.as_str() {
+                    "link_busy" => bail!("{name} is already linking a keyboard; try again"),
+                    "link_reject" => bail!("{name} cancelled the keyboard link"),
+                    _ => {}
+                }
+                reply.tag
+            }
+            local = link_answer(&mut answer) => {
+                if local?.is_none() {
+                    let _ = write_json(&mut stream, &frame("link_reject", [0; 32])).await;
+                }
+                bail!("Keyboard link cancelled");
+            }
+        };
+        context.emit(NetworkEvent::Link(LinkEvent::Accepted { session }));
+        let Some(tag) = link_answer(&mut answer).await? else {
+            let _ = write_json(&mut stream, &frame("link_reject", [0; 32])).await;
+            bail!("Keyboard link cancelled");
+        };
+        write_json(&mut stream, &frame("link_done", tag)).await?;
+        Ok(remote_tag)
+    })
+    .await
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("Keyboard link timed out; try again")));
+    match result {
+        Ok(remote_tag) => context.emit(NetworkEvent::Link(LinkEvent::Completed {
+            session,
+            peer: peer.id,
+            remote_tag,
+        })),
+        Err(error) => context.link_failed(session, error.to_string()),
+    }
+}
+
+async fn respond_link(
+    mut stream: TcpStream,
+    first: Vec<u8>,
+    challenge: Challenge,
+    context: Context,
+) -> Result<()> {
+    let secret = context.secret()?;
+    let offer: LinkFrame = serde_json::from_slice(&first)?;
+    let (sender, receiver) = (offer.sender, context.id);
+    let offer = LinkFrame::verify(
+        &first,
+        &["link_offer"],
+        sender,
+        receiver,
+        &challenge.nonce,
+        &secret,
+    )?;
+    let nonce = link_session(&challenge.nonce, &offer.tag);
+    let frame = |kind, tag| LinkFrame::new(kind, sender, receiver, tag, &nonce, &secret);
+    let Some((_guard, mut answer)) = claim_link(&context) else {
+        // Busy: never interrupt the link already on screen.
+        let _ = write_json(&mut stream, &frame("link_busy", [0; 32])).await;
+        return Ok(());
+    };
+    let session = context.link_sessions.fetch_add(1, Ordering::Relaxed);
+    context.emit(NetworkEvent::Link(LinkEvent::Offered { session, sender }));
+    let result = timeout(LINK_TIMEOUT, async {
+        let tag = tokio::select! {
+            local = link_answer(&mut answer) => match local? {
+                Some(tag) => tag,
+                None => {
+                    let _ = write_json(&mut stream, &frame("link_reject", [0; 32])).await;
+                    bail!("Keyboard link cancelled");
+                }
+            },
+            data = read_frame(&mut stream) => {
+                let data = data.context("Connection to the paired computer was lost")?;
+                LinkFrame::verify(&data, &["link_reject"], sender, receiver, &nonce, &secret)?;
+                bail!("The paired computer cancelled the keyboard link");
+            }
+        };
+        write_json(&mut stream, &frame("link_accept", tag)).await?;
+        let data = read_frame(&mut stream)
+            .await
+            .context("Connection to the paired computer was lost")?;
+        let done = LinkFrame::verify(
+            &data,
+            &["link_done", "link_reject"],
+            sender,
+            receiver,
+            &nonce,
+            &secret,
+        )?;
+        if done.kind == "link_reject" {
+            bail!("The paired computer cancelled the keyboard link");
+        }
+        Ok(done.tag)
+    })
+    .await
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("Keyboard link timed out; try again")));
+    match result {
+        Ok(remote_tag) => {
+            context.emit(NetworkEvent::Link(LinkEvent::Completed {
+                session,
+                peer: sender,
+                remote_tag,
+            }));
+            Ok(())
+        }
+        Err(error) => {
+            context.link_failed(session, error.to_string());
+            Err(error)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1250,6 +1602,8 @@ mod tests {
                 events,
                 secret: Arc::new(Mutex::new(secret.map(Zeroizing::new))),
                 pairing: Arc::new(Mutex::new(None)),
+                link: Arc::new(Mutex::new(None)),
+                link_sessions: Arc::new(AtomicU64::new(1)),
                 stopped: Arc::new(AtomicBool::new(false)),
             },
             rx,
@@ -1599,6 +1953,195 @@ mod tests {
         assert_ne!(*base.secret, base.initiator_proof);
         assert!(base.code < 1_000_000);
         assert_eq!(base.code().len(), 6);
+    }
+
+    // -- keyboard links ----------------------------------------------------
+    async fn next_link(events: &mut mpsc::UnboundedReceiver<NetworkEvent>) -> LinkEvent {
+        loop {
+            match timeout(Duration::from_secs(3), events.recv())
+                .await
+                .unwrap()
+            {
+                Some(NetworkEvent::Link(event)) => return event,
+                Some(_) => continue,
+                None => panic!("events closed"),
+            }
+        }
+    }
+    fn answer(context: &Context, tag: Option<[u8; 32]>) {
+        context
+            .link
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .send(Some(tag))
+            .unwrap();
+    }
+    /// Start a link from `source` to a listener; returns both sides' event streams.
+    async fn link_over_loopback(
+        source_secret: [u8; 32],
+        target_secret: [u8; 32],
+    ) -> (
+        Context,
+        mpsc::UnboundedReceiver<NetworkEvent>,
+        Context,
+        mpsc::UnboundedReceiver<NetworkEvent>,
+        JoinHandle<Result<()>>,
+    ) {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (target, target_events) = context(Uuid::new_v4(), Some(target_secret));
+        let (source, source_events) = context(Uuid::new_v4(), Some(source_secret));
+        let peer = Peer {
+            id: target.id,
+            name: target.name.clone(),
+            addresses: vec![listener.local_addr().unwrap()],
+        };
+        let target_copy = target.clone();
+        let responding = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            handle_connection(stream, target_copy).await
+        });
+        let source_copy = source.clone();
+        tokio::spawn(async move { initiate_link(peer, 1, source_copy).await });
+        (source, source_events, target, target_events, responding)
+    }
+    #[tokio::test]
+    async fn keyboard_link_exchanges_tags_after_both_confirm() {
+        let (source, mut source_events, target, mut target_events, responding) =
+            link_over_loopback([42; 32], [42; 32]).await;
+        let source_id = source.id;
+        let target_id = target.id;
+        assert!(
+            matches!(next_link(&mut target_events).await, LinkEvent::Offered { sender, .. } if sender == source_id)
+        );
+        answer(&target, Some([2; 32]));
+        assert!(matches!(
+            next_link(&mut source_events).await,
+            LinkEvent::Accepted { .. }
+        ));
+        answer(&source, Some([1; 32]));
+        assert!(matches!(
+            next_link(&mut source_events).await,
+            LinkEvent::Completed { peer, remote_tag: [2, ..], .. } if peer == target_id
+        ));
+        assert!(matches!(
+            next_link(&mut target_events).await,
+            LinkEvent::Completed { peer, remote_tag: [1, ..], .. } if peer == source_id
+        ));
+        responding.await.unwrap().unwrap();
+        assert!(source.link.lock().unwrap().is_none());
+        assert!(target.link.lock().unwrap().is_none());
+    }
+    #[tokio::test]
+    async fn keyboard_link_cancel_on_either_side_stores_nothing() {
+        for cancel_on_target in [true, false] {
+            let (source, mut source_events, target, mut target_events, responding) =
+                link_over_loopback([42; 32], [42; 32]).await;
+            assert!(matches!(
+                next_link(&mut target_events).await,
+                LinkEvent::Offered { .. }
+            ));
+            answer(if cancel_on_target { &target } else { &source }, None);
+            assert!(matches!(
+                next_link(&mut source_events).await,
+                LinkEvent::Failed { .. }
+            ));
+            assert!(matches!(
+                next_link(&mut target_events).await,
+                LinkEvent::Failed { .. }
+            ));
+            assert!(responding.await.unwrap().is_err());
+        }
+    }
+    #[tokio::test]
+    async fn keyboard_link_to_a_busy_computer_reports_busy_without_disturbing_it() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (target, mut target_events) = context(Uuid::new_v4(), Some([42; 32]));
+        let (source, mut source_events) = context(Uuid::new_v4(), Some([42; 32]));
+        let (_busy, _answer) = claim_link(&target).unwrap();
+        let peer = Peer {
+            id: target.id,
+            name: target.name.clone(),
+            addresses: vec![listener.local_addr().unwrap()],
+        };
+        let target_copy = target.clone();
+        let responding = tokio::spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            handle_connection(stream, target_copy).await
+        });
+        tokio::spawn(async move { initiate_link(peer, 7, source).await });
+        assert!(matches!(
+            next_link(&mut source_events).await,
+            LinkEvent::Failed { session: 7, message } if message.contains("already linking")
+        ));
+        responding.await.unwrap().unwrap();
+        assert!(target_events.try_recv().is_err());
+        assert!(target.link.lock().unwrap().is_some());
+    }
+    #[tokio::test]
+    async fn keyboard_link_from_a_different_pairing_is_refused() {
+        let (_source, mut source_events, _target, mut target_events, responding) =
+            link_over_loopback([42; 32], [13; 32]).await;
+        assert!(responding.await.unwrap().is_err());
+        assert!(matches!(
+            next_link(&mut source_events).await,
+            LinkEvent::Failed { .. }
+        ));
+        assert!(target_events.try_recv().is_err());
+    }
+    #[test]
+    fn link_frames_bind_direction_session_and_tag() {
+        let (sender, receiver, nonce, secret) = (Uuid::new_v4(), Uuid::new_v4(), [5; 32], [42; 32]);
+        let accept = serde_json::to_vec(&LinkFrame::new(
+            "link_accept",
+            sender,
+            receiver,
+            [7; 32],
+            &nonce,
+            &secret,
+        ))
+        .unwrap();
+        assert!(
+            LinkFrame::verify(&accept, &["link_accept"], sender, receiver, &nonce, &secret).is_ok()
+        );
+        assert!(
+            LinkFrame::verify(&accept, &["link_done"], sender, receiver, &nonce, &secret).is_err()
+        );
+        assert!(LinkFrame::verify(
+            &accept,
+            &["link_accept"],
+            sender,
+            receiver,
+            &[6; 32],
+            &secret
+        )
+        .is_err());
+        assert!(
+            LinkFrame::verify(&accept, &["link_accept"], receiver, sender, &nonce, &secret)
+                .is_err()
+        );
+        let mut tampered: LinkFrame = serde_json::from_slice(&accept).unwrap();
+        tampered.tag[0] ^= 1;
+        let tampered = serde_json::to_vec(&tampered).unwrap();
+        assert!(LinkFrame::verify(
+            &tampered,
+            &["link_accept"],
+            sender,
+            receiver,
+            &nonce,
+            &secret
+        )
+        .is_err());
+    }
+    #[test]
+    fn keyboard_keys_depend_on_tag_nonce_and_secret() {
+        let tag = keyboard_tag([1; 6], &[42; 32]);
+        assert_ne!(tag, keyboard_tag([2; 6], &[42; 32]));
+        assert_ne!(tag, keyboard_tag([1; 6], &[13; 32]));
+        let key = keyboard_key(&tag, &[3; 32], &[42; 32]);
+        assert_ne!(key, keyboard_key(&tag, &[4; 32], &[42; 32]));
+        assert_ne!(key, keyboard_key(&tag, &[3; 32], &[13; 32]));
     }
 
     #[tokio::test]

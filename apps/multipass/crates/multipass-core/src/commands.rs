@@ -1,6 +1,6 @@
 use crate::{
     config,
-    engine::Engine,
+    engine::{Engine, PendingLink},
     ipc::{Command, Event, Request},
 };
 use anyhow::{bail, Context as _, Result};
@@ -144,6 +144,87 @@ impl Engine {
                 self.state.last_event = "Pairing forgotten".into();
                 Ok(self.state.last_event.clone())
             }
+            Command::LinkKeyboard => {
+                let peer = self
+                    .state
+                    .paired_peer
+                    .clone()
+                    .context("Pair your computers before linking a keyboard")?;
+                if self.link.is_some() {
+                    bail!("Finish the keyboard link already in progress first");
+                }
+                if self.connected_keyboards().is_empty() {
+                    bail!("Connect the keyboard to this computer first");
+                }
+                let session = self
+                    .network
+                    .as_ref()
+                    .context("Discovery is not running")?
+                    .link(peer.id)?;
+                self.link = Some(PendingLink {
+                    session,
+                    peer: peer.id,
+                    incoming: false,
+                    baseline: self.connected_keyboards().iter().copied().collect(),
+                    keyboard: None,
+                    accepted: false,
+                    answered: false,
+                });
+                self.refresh_link_state();
+                self.state.last_event = format!(
+                    "Switch the keyboard to {}, then confirm it there.",
+                    peer.name
+                );
+                Ok(self.state.last_event.clone())
+            }
+            Command::ConfirmKeyboardLink { accept } => {
+                let link = self
+                    .link
+                    .as_mut()
+                    .context("No keyboard link is in progress")?;
+                if !accept && link.answered {
+                    // The other computer may already have stored the link; letting it
+                    // finish keeps both computers consistent.
+                    bail!("This computer already confirmed; the link is finishing");
+                }
+                if !accept {
+                    if let Some(network) = &self.network {
+                        network.answer_link(None);
+                    }
+                    self.link = None;
+                    self.refresh_link_state();
+                    return Ok("Keyboard link cancelled".into());
+                }
+                if !link.incoming {
+                    bail!("Confirm the keyboard on the computer it moved to");
+                }
+                if link.answered {
+                    bail!("Already confirmed here");
+                }
+                let keyboard = link
+                    .keyboard
+                    .context("Switch the keyboard to this computer first")?;
+                let secret = self.secret.as_ref().context("Pair your computers first")?;
+                let answered = self.network.as_ref().is_some_and(|network| {
+                    network.answer_link(Some(multipass_network::keyboard_tag(keyboard, secret)))
+                });
+                if !answered {
+                    self.link = None;
+                    self.refresh_link_state();
+                    bail!("No keyboard link is in progress");
+                }
+                link.answered = true;
+                self.refresh_link_state();
+                Ok("Confirmed here. Finishing the link.".into())
+            }
+            Command::ForgetKeyboardLinks => {
+                let mut settings = self.settings.clone();
+                settings.learned_keyboard_links.clear();
+                self.config.save(&settings)?;
+                self.settings = settings;
+                self.refresh_link_state();
+                Ok("Linked keyboards forgotten".into())
+            }
             Command::Suspend => {
                 self.suspend().await;
                 Ok("Suspended".into())
@@ -164,10 +245,17 @@ impl Engine {
         let mut settings = self.settings.clone();
         settings.enabled = false;
         settings.paired_peer = None;
+        // Keyboard tags derive from the pairing key and mean nothing under a new one.
+        settings.learned_keyboard_links.clear();
         self.config.save(&settings)?;
         self.settings = settings;
         self.state.enabled = false;
         self.state.paired_peer = None;
+        if let Some(network) = &self.network {
+            network.answer_link(None);
+        }
+        self.link = None;
+        self.refresh_link_state();
         self.reset();
         Ok(())
     }

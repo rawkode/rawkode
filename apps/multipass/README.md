@@ -71,11 +71,21 @@ Discovery is only how the computers find each other; it proves nothing about who
 
 The Mac UI can open Input Monitoring settings and register itself as a login item. Linux and Windows offer a tray menu. On Linux, close the window to keep switching in the background. Open it again from the tray or application launcher, or use **Quit Multipass** to stop the engine.
 
-The Rust protocol is **version 5**. Upgrade both computers together. Existing pairing keys and mouse slots are retained.
+The Rust protocol is **version 6**. Upgrade both computers together. Existing pairing keys, mouse slots, and command-line keyboard links are retained.
+
+## Link a keyboard
+
+Some multi-host keyboards report an unrelated Bluetooth address on each computer. If the mouse does not follow such a keyboard, link it once from the app:
+
+1. On the computer that has the keyboard, choose **Link keyboard…**.
+2. Switch the keyboard to the paired computer.
+3. When that computer shows the keyboard that arrived, choose **Link keyboard** there.
+
+Both computers then match the keyboard in either direction. Linking replaces any earlier link for the same keyboard address, **Forget linked keyboards** removes them, and pairing again clears them. Bluetooth addresses are never sent as-is: each computer sends only an HMAC tag of its own address under the pairing key, in frames authenticated with that key and bound to fresh nonces from both computers. Without the pairing key a tag reveals nothing; the paired computer itself could recover an address by guessing, as it already could from switch claims.
 
 ## Switching safeguards
 
-- Multipass uses Bluetooth device metadata to match the keyboard across computers. Keyboards whose per-slot addresses differ only in the final byte by up to two (for example `…:A0` and `…:A1`) match automatically. For keyboards whose per-slot addresses differ in any other way, link the addresses explicitly on each computer that hands off the mouse. Missing keyboard metadata can pause handoff until the OS reports a complete device state. The mouse must be an MX Master 4 (`046D:B042`). Keyboard input reports are never captured.
+- Multipass uses Bluetooth device metadata to match the keyboard across computers. Keyboards whose per-slot addresses differ only in the final byte by up to two (for example `…:A0` and `…:A1`) match automatically. For keyboards whose per-slot addresses differ in any other way, [link the keyboard](#link-a-keyboard) from the app, or link the addresses explicitly with `multipass-engine --link-keyboard ADDRESS ADDRESS` on each computer that hands off the mouse while Multipass is closed. Missing keyboard metadata can pause handoff until the OS reports a complete device state. The mouse must be an MX Master 4 (`046D:B042`). Keyboard input reports are never captured.
 - A keyboard must leave the computer that has the mouse and settle on a paired computer before the mouse moves. Startup, settings changes, enabling switching, and resume establish a fresh baseline. Unknown device state or conflicting observations cancel pending handoffs.
 - The source requires a recent keyboard departure, the mouse still connected, and a different valid target slot. Before sending ChangeHost once, it verifies the keyboard is still absent and the claim is still authorized.
 - Each session uses a fresh random challenge and HMAC-SHA256 to authenticate the sender, receiver, slot, protocol version, and keyboard identifier. Claims expire after eight seconds. When a source matches a departure to an arrival, it sends an authenticated confirmation so both computers can display the keyboard move. Connection loss, keyboard departure from the destination, pause, or process shutdown revokes the claim. Frames, sessions, peer fan-out, and connection counts are bounded.

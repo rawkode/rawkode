@@ -1,12 +1,14 @@
 use crate::{
-    config::{self, ConfigStore, Settings},
-    ipc::{Event, Handoff, PairingStatus, Request, State},
+    config::{self, ConfigStore, LearnedKeyboardLink, Settings},
+    ipc::{Event, Handoff, KeyboardLinkStatus, PairingStatus, Request, State},
     keyboards::{display_address, display_addresses, Address, Keyboards},
     policy::SETTLE,
 };
 use anyhow::Result;
 use multipass_hardware::{HardwareError, SwitchOutcome};
-use multipass_network::{keyboard_key, Lease, Network, NetworkEvent, PairingEvent};
+use multipass_network::{
+    keyboard_key, keyboard_tag, Lease, LinkEvent, Network, NetworkEvent, PairingEvent,
+};
 use std::{
     collections::BTreeSet,
     sync::{
@@ -33,6 +35,19 @@ struct ArrivalClaim {
     departures_seen: BTreeSet<Address>,
 }
 
+/// A keyboard link in progress. The source watches for one of its keyboards to
+/// leave; the destination watches for one to arrive and asks the person to confirm it.
+pub(crate) struct PendingLink {
+    pub(crate) session: u64,
+    pub(crate) peer: Uuid,
+    pub(crate) incoming: bool,
+    pub(crate) baseline: BTreeSet<Address>,
+    pub(crate) keyboard: Option<Address>,
+    /// Source only: the destination confirmed its keyboard and is waiting for ours.
+    pub(crate) accepted: bool,
+    pub(crate) answered: bool,
+}
+
 pub struct Engine {
     pub(crate) config: ConfigStore,
     pub(crate) settings: Settings,
@@ -47,6 +62,7 @@ pub struct Engine {
     switching: Option<Address>,
     connected_keyboards: Vec<Address>,
     pending_claims: Vec<ArrivalClaim>,
+    pub(crate) link: Option<PendingLink>,
     generation: u64,
     last_poll: SystemTime,
     done_tx: mpsc::UnboundedSender<(u64, String)>,
@@ -84,6 +100,8 @@ impl Engine {
             peers: 0,
             nearby: Vec::new(),
             pairing: None,
+            keyboard_link: None,
+            linked_keyboards: settings.learned_keyboard_links.len(),
             last_event: credential_error.clone().unwrap_or_default(),
             credential_error,
             handoff: None,
@@ -103,6 +121,7 @@ impl Engine {
             switching: None,
             connected_keyboards: Vec::new(),
             pending_claims: Vec::new(),
+            link: None,
             generation: 0,
             last_poll: SystemTime::now(),
             done_tx,
@@ -153,6 +172,7 @@ impl Engine {
                             self.record_handoff(format!("Bluetooth keyboard moved from {source} to this computer."));
                         }
                         Some(NetworkEvent::Pairing(event)) => self.pairing_event(event),
+                        Some(NetworkEvent::Link(event)) => self.link_event(event),
                         None => { self.network_events = None; self.state.network_status = "Networking stopped".into(); }
                     }
                 }
@@ -220,6 +240,8 @@ impl Engine {
         self.state.peers = 0;
         self.state.nearby.clear();
         self.state.pairing = None;
+        self.link = None;
+        self.state.keyboard_link = None;
     }
 
     pub(crate) async fn start_network(&mut self) -> Result<()> {
@@ -286,6 +308,143 @@ impl Engine {
         }
     }
 
+    pub(crate) fn connected_keyboards(&self) -> &[Address] {
+        &self.connected_keyboards
+    }
+
+    fn link_event(&mut self, event: LinkEvent) {
+        let current = self.link.as_ref().map(|link| link.session);
+        match event {
+            LinkEvent::Offered { session, sender } => {
+                if current.is_some() {
+                    // This computer is already linking; refuse the second offer.
+                    if let Some(network) = &self.network {
+                        network.answer_link(None);
+                    }
+                    return;
+                }
+                self.link = Some(PendingLink {
+                    session,
+                    peer: sender,
+                    incoming: true,
+                    baseline: self.connected_keyboards.iter().copied().collect(),
+                    keyboard: None,
+                    accepted: false,
+                    answered: false,
+                });
+                self.state.last_event = format!(
+                    "{} wants to link a keyboard. Switch the keyboard to this computer.",
+                    self.peer_name(sender)
+                );
+            }
+            LinkEvent::Accepted { session } if current == Some(session) => {
+                if let Some(link) = self.link.as_mut() {
+                    link.accepted = true;
+                }
+                self.answer_outgoing_link();
+            }
+            // A link cancelled here is still waiting on the network; end it.
+            LinkEvent::Accepted { .. } => {
+                if let Some(network) = &self.network {
+                    network.answer_link(None);
+                }
+            }
+            LinkEvent::Completed {
+                session,
+                peer,
+                remote_tag,
+            } if current == Some(session) => {
+                let local = self.link.take().and_then(|link| link.keyboard);
+                self.state.last_event = match local {
+                    Some(local) => {
+                        let mut settings = self.settings.clone();
+                        settings.learn_keyboard_link(LearnedKeyboardLink {
+                            local,
+                            peer,
+                            remote_tag,
+                        });
+                        match self.config.save(&settings) {
+                            Ok(()) => {
+                                self.settings = settings;
+                                format!(
+                                    "Keyboard {} linked with {}.",
+                                    display_address(local),
+                                    self.peer_name(peer)
+                                )
+                            }
+                            Err(error) => format!("Could not save the keyboard link: {error}"),
+                        }
+                    }
+                    None => {
+                        "Keyboard link ended without a keyboard on this computer; link it again."
+                            .into()
+                    }
+                };
+            }
+            LinkEvent::Failed { session, message } if current == Some(session) => {
+                self.link = None;
+                self.state.last_event = message;
+            }
+            LinkEvent::Completed { .. } | LinkEvent::Failed { .. } => {}
+        }
+        self.refresh_link_state();
+    }
+
+    /// Follow the keyboard for a link in progress using the latest complete scan.
+    fn observe_link(&mut self) {
+        let Some(link) = self.link.as_mut() else {
+            return;
+        };
+        if link.answered {
+            return;
+        }
+        let connected: BTreeSet<Address> = self.connected_keyboards.iter().copied().collect();
+        let changed: Vec<Address> = if link.incoming {
+            connected.difference(&link.baseline).copied().collect()
+        } else {
+            link.baseline.difference(&connected).copied().collect()
+        };
+        match changed.as_slice() {
+            [] => link.keyboard = None,
+            [keyboard] => link.keyboard = Some(*keyboard),
+            _ => {
+                link.keyboard = None;
+                self.state.last_event =
+                    "More than one keyboard moved. Switch only the keyboard you want to link."
+                        .into();
+            }
+        }
+        self.answer_outgoing_link();
+        self.refresh_link_state();
+    }
+
+    /// The source answers on its own once the destination confirmed and a keyboard left here.
+    fn answer_outgoing_link(&mut self) {
+        let (Some(link), Some(secret)) = (self.link.as_mut(), self.secret.as_ref()) else {
+            return;
+        };
+        if link.incoming || !link.accepted || link.answered {
+            return;
+        }
+        if let Some(keyboard) = link.keyboard {
+            let answered = self
+                .network
+                .as_ref()
+                .is_some_and(|network| network.answer_link(Some(keyboard_tag(keyboard, secret))));
+            link.answered = answered;
+        }
+    }
+
+    pub(crate) fn refresh_link_state(&mut self) {
+        self.state.linked_keyboards = self.settings.learned_keyboard_links.len();
+        self.state.keyboard_link = self.link.as_ref().map(|link| KeyboardLinkStatus {
+            peer_name: self.peer_name(link.peer).to_owned(),
+            incoming: link.incoming,
+            keyboard: link.keyboard.map(display_address),
+            locally_confirmed: link.answered,
+        });
+    }
+
     async fn poll(&mut self) {
         let wall_now = SystemTime::now();
         let gap = wall_now
@@ -328,6 +487,7 @@ impl Engine {
                     self.permission.store(false, Ordering::SeqCst);
                 }
                 self.connected_keyboards.clone_from(&connected);
+                self.observe_link();
                 let changes = self.keyboards.observe(connected, Instant::now());
                 if !changes.departures.is_empty() {
                     let addresses = display_addresses(changes.departures.iter().copied());
@@ -437,10 +597,13 @@ impl Engine {
         let mut matches = Vec::new();
         for (index, claim) in self.pending_claims.iter().enumerate() {
             for address in self.keyboards.recent_departures() {
-                if self
-                    .settings
-                    .keyboard_matches(address, &claim.nonce, secret, &claim.key)
-                {
+                if self.settings.keyboard_matches(
+                    address,
+                    claim.sender,
+                    &claim.nonce,
+                    secret,
+                    &claim.key,
+                ) {
                     matches.push((index, address));
                 }
             }
@@ -471,10 +634,12 @@ impl Engine {
         }
         if std::env::var_os("MULTIPASS_TRACE_KEYBOARDS").is_some_and(|value| value == "1") {
             if let Some(secret) = self.secret.as_ref() {
-                let expected = keyboard_key(address, &claim.nonce, secret);
+                let key =
+                    |address| keyboard_key(&keyboard_tag(address, secret), &claim.nonce, secret);
+                let expected = key(address);
                 let mut reversed = address;
                 reversed.reverse();
-                let matches_reversed = keyboard_key(reversed, &claim.nonce, secret) == claim.key;
+                let matches_reversed = key(reversed) == claim.key;
                 eprintln!(
                     "Keyboard claim for slot {}: received={:02x?} local_address={address:02x?} expected={expected:02x?} reversed_match={matches_reversed}",
                     claim.slot, claim.key
