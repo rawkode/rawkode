@@ -163,11 +163,11 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796049132,
-        "narHash": "sha256-rXMmju7xQtYECJn2FsDT0e6JAJDnRlxHCrg+mMDh0M0=",
+        "lastModified": 1796050916,
+        "narHash": "sha256-0yKFfBOoEmuCvOX3norq9YxEVFdfX/t4dYazqb1XJRQ=",
         "owner": "korora-tech",
         "repo": "chinstrap",
-        "rev": "5969a9d20dbdc7f9997f7602a90004be5c5d7f56",
+        "rev": "81141ec9c57f34e5c3b7dd6a78372fe483cc7171",
         "type": "github"
       },
       "original": {
