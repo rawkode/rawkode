@@ -32,14 +32,17 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
 
       - name: Setup cuenv (release)
+        # Same release as config.ci.cuenv.version in env.cue. `cuenv sync -A`
+        # generates the provider types infrastructure.cue imports.
         run: |-
-          curl -sSL -o /usr/local/bin/cuenv "https://github.com/cuenv/cuenv/releases/download/0.55.1/cuenv-linux-x64"
+          curl -fsSL -o /usr/local/bin/cuenv "https://github.com/cuenv/cuenv/releases/download/0.81.3/cuenv-linux-x64"
           chmod +x /usr/local/bin/cuenv
+          cuenv sync -A
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup 1Password
-        run: cuenv exec -- cuenv secrets setup onepassword
+        run: cuenv secrets setup onepassword
         env:
           OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
 

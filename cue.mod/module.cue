@@ -4,7 +4,7 @@ language: {
 }
 deps: {
 	"github.com/cuenv/cuenv@v0": {
-		v:       "v0.61.0"
+		v:       "v0.81.3"
 		default: true
 	}
 }

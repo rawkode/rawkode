@@ -9,8 +9,9 @@ schema.#Project & {
 	name: "rawkode.dev"
 }
 
-// Keep both site workflows on the cuenv release already used by this project.
-config: ci: cuenv: version: "0.55.1"
+// Matches the cuenv schema pinned in cue.mod and the release rawkode.academy
+// uses; infrastructure.cue needs its S3 state backend.
+config: ci: cuenv: version: "0.81.3"
 
 let _t = tasks
 
@@ -26,6 +27,14 @@ env: {
 // no Nix runtime here to provide it).
 _hostPath: PATH: schema.#EnvPassthrough & {cuenvPassthrough: true}
 
+// The iac tasks run cuenv itself, which resolves infrastructure.cue's
+// 1Password references with the service account token in CI.
+_infrastructureEnv: _hostPath & {
+	OP_SERVICE_ACCOUNT_TOKEN: schema.#EnvPassthrough & {cuenvPassthrough: true}
+}
+
+_infrastructureInputs: ["env.cue", "infrastructure.cue"]
+
 _previewInputs: [
 	"astro.config.mjs",
 	"deno.json",
@@ -36,6 +45,22 @@ _previewInputs: [
 	"src/**/*",
 	"wrangler.jsonc",
 	"wrangler.preview-migrations.jsonc",
+]
+
+_deployInputs: [
+	"astro.config.mjs",
+	"deno.json",
+	"deno.lock",
+	"env.cue",
+	"infrastructure.cue",
+	"package.json",
+	"panda.config.ts",
+	"postcss.config.cjs",
+	"public/**/*",
+	"scripts/**/*",
+	"src/**/*",
+	"styled-system/**/*",
+	"wrangler.jsonc",
 ]
 
 tasks: {
@@ -93,27 +118,74 @@ tasks: {
 		hermetic: false
 	}
 
+	// Production only. Previews have their own D1 database and previews.migrate.
+	migrate: schema.#Task & {
+		description: "Apply Alteran D1 migrations to the production database"
+		env:         _hostPath
+		command:     "deno"
+		// Explicit --config: after a build, Wrangler would otherwise follow the
+		// adapter's redirect to dist/server/wrangler.json.
+		args: ["task", "wrangler", "d1", "migrations", "apply", "ALTERAN_DB", "--remote", "--config", "wrangler.jsonc"]
+		dependsOn: [_t.install]
+		hermetic: false
+		inputs: ["deno.json", "deno.lock", "env.cue", "package.json", "wrangler.jsonc"]
+	}
+
+	// infrastructure.cue, applied before every production deploy. Its only
+	// resource is the REPO_KEM_KEY Secrets Store secret.
+	iac: schema.#TaskGroup & {
+		type: "group"
+
+		plan: schema.#Task & {
+			description: "Plan production infrastructure (Secrets Store), changing nothing"
+			env:         _infrastructureEnv
+			command:     "cuenv"
+			args: ["-e", "production", "infrastructure", "plan"]
+			hermetic: false
+			inputs: _infrastructureInputs
+		}
+
+		apply: schema.#Task & {
+			description: "Apply production infrastructure (Secrets Store)"
+			env:         _infrastructureEnv
+			command:     "cuenv"
+			args: ["-e", "production", "infrastructure", "apply", "--yes"]
+			hermetic: false
+			inputs: _infrastructureInputs
+		}
+	}
+
+	plan: schema.#Task & {
+		description: "Plan infrastructure, list pending production D1 migrations and dry-run the Worker upload, changing nothing"
+		env:         _hostPath
+		command:     "sh"
+		args: ["scripts/plan.sh"]
+		dependsOn: [_t.build, _t.iac.plan]
+		hermetic: false
+	}
+
 	deploy: schema.#Task & {
 		description: "Deploy to Cloudflare Workers"
 		env:         _hostPath
 		command:     "deno"
 		args: ["task", "deploy"]
 		hermetic: false
-		dependsOn: [_t.build]
-		inputs: [
-			"astro.config.mjs",
-			"deno.json",
-			"deno.lock",
-			"env.cue",
-			"package.json",
-			"panda.config.ts",
-			"postcss.config.cjs",
-			"public/**/*",
-			"scripts/**/*",
-			"src/**/*",
-			"styled-system/**/*",
-			"wrangler.jsonc",
-		]
+		// The Worker binds REPO_KEM_KEY from the Secrets Store, so the secret
+		// has to exist before the upload.
+		dependsOn: [_t.build, _t.migrate, _t.iac.apply]
+		inputs: _deployInputs
+	}
+
+	verify: schema.#Task & {
+		description: "Check that production is healthy and publishes #atproto_kem"
+		env:         _hostPath
+		command:     "deno"
+		args: ["run", "--allow-net=rawkode.dev", "scripts/verify.ts"]
+		dependsOn: [_t.deploy]
+		hermetic: false
+		// Same inputs as deploy: a task without inputs is always selected, and
+		// its paths would make every push to main trigger a deploy.
+		inputs: _deployInputs
 	}
 
 	// Cloudflare Worker Previews, one per pull request.
@@ -197,7 +269,7 @@ ci: {
 				defaultBranch: true
 				manual: true
 			}
-			tasks: [_t.deploy]
+			tasks: [_t.verify]
 		}
 		pullRequest: {
 			environment: "production"
