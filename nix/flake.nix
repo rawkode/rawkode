@@ -100,8 +100,9 @@
       inputs.nur.follows = "nur";
       inputs.systems.follows = "systems";
     };
-    # Keep Sonora's nixpkgs pin so builds match sonora.cachix.org.
-    sonora.url = "github:sonorahq/sonora";
+    # The stable branch only advances to commits sonora.cachix.org already
+    # holds, and Sonora keeps its own nixpkgs pin so the output paths match.
+    sonora.url = "github:sonorahq/sonora/stable";
     systems = {
       url = "github:nix-systems/default";
     };
@@ -114,9 +115,7 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    waddle = {
-      url = "github:waddle-social/waddle";
-      flake = false;
-    };
+    # Waddle keeps its own nixpkgs so store paths match waddle-social.cachix.org.
+    waddle.url = "github:waddle-social/waddle";
   };
 }

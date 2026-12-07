@@ -111,6 +111,14 @@ in
           max-free = 20 * 1024 * 1024 * 1024;
           warn-dirty = false;
         };
+
+        # Root-run builds (`sudo nixos-rebuild`) read only /etc/nix/nix.conf,
+        # so caches declared by Home Manager modules must reach it too. This
+        # goes through extraOptions because deriving nix.settings from
+        # home-manager.users would make the option depend on itself.
+        extraOptions = renderDaemonSettings lib {
+          inherit (withHomeCaches lib config) extra-substituters extra-trusted-public-keys;
+        };
       };
 
       environment.etc."rawkos-nix-bootstrap.conf".text = ''
