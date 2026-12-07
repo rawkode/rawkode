@@ -55,9 +55,8 @@ mkApp {
             center = [ "active_window" ];
             # Everything else, including session controls, is reached through
             # the control center, which a right click on the clock opens.
+            # Clipboard history opens with Mod+V (rockhopper) instead of a bar button.
             end = [
-              "phone"
-              "clipboard"
               "tray"
               "volume"
               "network"
@@ -96,7 +95,6 @@ mkApp {
           widget = {
             # A named instance, because a raw plugin widget id in a bar list
             # cannot carry settings.
-            phone.type = "icefish/phone-connect:bar";
             antarctical.type = "korora-tech/antarctical:bar";
             active_window = {
               display = "icon_only";
@@ -105,7 +103,9 @@ mkApp {
             # Shows the focused workspace's layout; a click opens the layout
             # panel and a scroll cycles layouts.
             umbriel_layout.type = "noctalia/umbriel-companion:bar";
+            # Tray icons collapse behind a single glyph until it is clicked.
             tray = {
+              drawer = true;
               capsule_padding = 8;
               scale = 1.0;
             };
