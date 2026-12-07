@@ -4,5 +4,5 @@
 # upload (`--dry-run` uploads nothing).
 set -eu
 
-deno task wrangler d1 migrations list ALTERAN_DB --remote --config wrangler.jsonc
-deno task wrangler deploy --dry-run
+bunx wrangler d1 migrations list ALTERAN_DB --remote --config wrangler.jsonc
+bunx wrangler deploy --dry-run

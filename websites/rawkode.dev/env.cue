@@ -23,8 +23,8 @@ env: {
 }
 
 // `cuenv ci` starts tasks with a cleared environment. Forward the runner's
-// PATH so they can find deno, which the Deno contributor installs (there is
-// no Nix runtime here to provide it).
+// PATH so they can find bun and node, which the setup actions install (there
+// is no Nix runtime here to provide them).
 _hostPath: PATH: schema.#EnvPassthrough & {cuenvPassthrough: true}
 
 // The iac tasks run cuenv itself, which resolves infrastructure.cue's
@@ -37,9 +37,9 @@ _infrastructureInputs: ["env.cue", "infrastructure.cue"]
 
 _previewInputs: [
 	"astro.config.mjs",
-	"deno.json",
-	"deno.lock",
+	"bun.lock",
 	"env.cue",
+	"package.json",
 	"public/**/*",
 	"scripts/**/*",
 	"src/**/*",
@@ -49,8 +49,7 @@ _previewInputs: [
 
 _deployInputs: [
 	"astro.config.mjs",
-	"deno.json",
-	"deno.lock",
+	"bun.lock",
 	"env.cue",
 	"infrastructure.cue",
 	"package.json",
@@ -65,41 +64,41 @@ _deployInputs: [
 
 tasks: {
 	install: schema.#Task & {
-		description: "Install Deno-managed npm dependencies"
+		description: "Install npm dependencies with Bun"
 		env:         _hostPath
-		command:     "deno"
-		args: ["task", "install"]
+		command:     "bun"
+		args: ["install", "--frozen-lockfile"]
 		hermetic: false
-		inputs: ["deno.json", "deno.lock", "package.json"]
+		inputs: ["bun.lock", "package.json"]
 		outputs: ["node_modules"]
 	}
 
 	codegen: schema.#Task & {
 		description: "Generate Panda CSS styled-system"
-		command:     "deno"
-		args: ["task", "codegen"]
+		command:     "bun"
+		args: ["run", "codegen"]
 		inputs: ["panda.config.ts", "postcss.config.cjs", "src/**/*"]
 		outputs: ["styled-system/**/*"]
 	}
 
 	dev: schema.#Task & {
 		description: "Start the Astro dev server"
-		command:     "deno"
-		args: ["task", "dev"]
+		command:     "bun"
+		args: ["run", "dev"]
 		hermetic: false
 	}
 
 	build: schema.#Task & {
 		description: "Build the production site"
 		env:         _hostPath
-		command:     "deno"
-		args: ["task", "build"]
+		command:     "bun"
+		args: ["run", "build"]
 		dependsOn: [_t.install]
 		hermetic: false
 		inputs: [
 			"astro.config.mjs",
-			"deno.json",
-			"deno.lock",
+			"bun.lock",
+			"package.json",
 			"panda.config.ts",
 			"postcss.config.cjs",
 			"public/**/*",
@@ -112,8 +111,8 @@ tasks: {
 
 	preview: schema.#Task & {
 		description: "Preview the production build locally"
-		command:     "deno"
-		args: ["task", "preview"]
+		command:     "bun"
+		args: ["run", "preview"]
 		dependsOn: [build]
 		hermetic: false
 	}
@@ -122,13 +121,13 @@ tasks: {
 	migrate: schema.#Task & {
 		description: "Apply Alteran D1 migrations to the production database"
 		env:         _hostPath
-		command:     "deno"
+		command:     "bunx"
 		// Explicit --config: after a build, Wrangler would otherwise follow the
 		// adapter's redirect to dist/server/wrangler.json.
-		args: ["task", "wrangler", "d1", "migrations", "apply", "ALTERAN_DB", "--remote", "--config", "wrangler.jsonc"]
+		args: ["wrangler", "d1", "migrations", "apply", "ALTERAN_DB", "--remote", "--config", "wrangler.jsonc"]
 		dependsOn: [_t.install]
 		hermetic: false
-		inputs: ["deno.json", "deno.lock", "env.cue", "package.json", "wrangler.jsonc"]
+		inputs: ["bun.lock", "env.cue", "package.json", "wrangler.jsonc"]
 	}
 
 	// infrastructure.cue, applied before every production deploy. Its only
@@ -167,8 +166,8 @@ tasks: {
 	deploy: schema.#Task & {
 		description: "Deploy to Cloudflare Workers"
 		env:         _hostPath
-		command:     "deno"
-		args: ["task", "deploy"]
+		command:     "bun"
+		args: ["run", "deploy"]
 		hermetic: false
 		// The Worker binds REPO_KEM_KEY from the Secrets Store, so the secret
 		// has to exist before the upload.
@@ -179,8 +178,8 @@ tasks: {
 	verify: schema.#Task & {
 		description: "Check that production is healthy and publishes #atproto_kem"
 		env:         _hostPath
-		command:     "deno"
-		args: ["run", "--allow-net=rawkode.dev", "scripts/verify.ts"]
+		command:     "bun"
+		args: ["scripts/verify.ts"]
 		dependsOn: [_t.deploy]
 		hermetic: false
 		// Same inputs as deploy: a task without inputs is always selected, and
@@ -196,8 +195,8 @@ tasks: {
 		migrate: schema.#Task & {
 			description: "Apply Alteran D1 migrations to the shared preview database"
 			env:         _hostPath
-			command:     "deno"
-			args: ["task", "wrangler", "d1", "migrations", "apply", "ALTERAN_DB", "--remote", "--config", "wrangler.preview-migrations.jsonc"]
+			command:     "bunx"
+			args: ["wrangler", "d1", "migrations", "apply", "ALTERAN_DB", "--remote", "--config", "wrangler.preview-migrations.jsonc"]
 			dependsOn: [_t.install]
 			hermetic: false
 			inputs: _previewInputs
@@ -230,21 +229,27 @@ tasks: {
 	}
 }
 
-// cuenv ships no Deno contributor; install it with the official action.
-_deno: schema.#Contributor & {
-	id: "deno"
+// cuenv ships no Bun contributor; install it with the official action.
+// Node runs Astro and Wrangler through their `#!/usr/bin/env node` shebangs.
+_bun: schema.#Contributor & {
+	id: "bun"
 	when: always: true
 	tasks: [{
-		id:       "deno.setup"
-		label:    "Setup Deno"
+		id:       "bun.setup"
+		label:    "Setup Bun"
 		priority: 20
-		script:   "curl -fsSL https://deno.land/install.sh | sh -s -- --yes && echo \"$HOME/.deno/bin\" >> \"$GITHUB_PATH\""
+		script:   "curl -fsSL https://bun.sh/install | bash -s bun-v1.4.4 && echo \"$HOME/.bun/bin\" >> \"$GITHUB_PATH\""
 		provider: github: {
-			uses: "denoland/setup-deno@v2"
-			with: {
-				"deno-version": "v2.x"
-				cache: true
-			}
+			uses: "oven-sh/setup-bun@v2"
+			with: "bun-version-file": "websites/rawkode.dev/package.json"
+		}
+	}, {
+		id:       "bun.node"
+		label:    "Setup Node"
+		priority: 20
+		provider: github: {
+			uses: "actions/setup-node@v4"
+			with: "node-version": "24"
 		}
 	}]
 }
@@ -254,7 +259,7 @@ ci: {
 	contributors: [
 		c.#CuenvRelease,
 		c.#OnePassword,
-		_deno,
+		_bun,
 	]
 	provider: github: permissions: {
 		contents:        "read"

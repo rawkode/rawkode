@@ -19,10 +19,8 @@ on:
     - websites/rawkode.dev/*.cue
     - websites/rawkode.dev/astro.config.mjs
     - websites/rawkode.dev/astro.config.mjs/**
-    - websites/rawkode.dev/deno.json
-    - websites/rawkode.dev/deno.json/**
-    - websites/rawkode.dev/deno.lock
-    - websites/rawkode.dev/deno.lock/**
+    - websites/rawkode.dev/bun.lock
+    - websites/rawkode.dev/bun.lock/**
     - websites/rawkode.dev/env.cue
     - websites/rawkode.dev/env.cue/**
     - websites/rawkode.dev/package.json
@@ -81,11 +79,14 @@ jobs:
       run: cuenv secrets setup onepassword
       env:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-    - name: Setup Deno
-      uses: denoland/setup-deno@v2
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
       with:
-        cache: true
-        deno-version: v2.x
+        bun-version-file: websites/rawkode.dev/package.json
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24'
     - name: 'Run pipeline: pullRequest'
       run: cuenv ci --pipeline pullRequest --path websites/rawkode.dev
       env:

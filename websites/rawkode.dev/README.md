@@ -8,16 +8,16 @@ Run commands from this directory.
 
 | Command | Action |
 | :-- | :-- |
-| `deno task install` | Install Deno-managed npm dependencies and approve required native package scripts |
-| `deno task dev` | Generate Panda CSS and start Astro at `localhost:4321` |
-| `deno task build` | Generate assets and build the Worker output in `dist/` |
-| `deno task preview` | Preview the production build locally |
-| `deno task wrangler -- <args>` | Run Wrangler through Deno |
+| `bun install` | Install dependencies (needs Bun from `package.json`'s `packageManager` and Node.js 22.12+) |
+| `bun run dev` | Generate Panda CSS and start Astro at `localhost:4321` |
+| `bun run build` | Generate assets and build the Worker output in `dist/` |
+| `bun run preview` | Preview the production build locally |
+| `bunx wrangler <args>` | Run Wrangler |
 | `cuenv -e production task plan` | Plan infrastructure, list pending production D1 migrations and dry-run the Worker upload |
 | `cuenv -e production task deploy` | Apply infrastructure and D1 migrations, then deploy the Worker |
 | `cuenv -e production task verify` | Deploy, then check `/health` and `#atproto_kem` in `/.well-known/did.json` |
 
-Alteran is the npm package `@alteran-social/astro`, declared in `package.json`. Deno installs it into `node_modules` so Astro can inject file-backed routes and Wrangler can read the packaged migrations.
+Alteran is the npm package `@alteran-social/astro`, declared in `package.json`. Bun installs it into `node_modules` so Astro can inject file-backed routes and Wrangler can read the packaged migrations.
 
 ## Production
 

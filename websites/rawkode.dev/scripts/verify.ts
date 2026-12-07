@@ -1,6 +1,6 @@
 // Post-deploy check for the production PDS: /health answers, and the did:web
 // document publishes the ATProto Spaces KEM key as a Multikey.
-// Run with: deno run --allow-net=rawkode.dev scripts/verify.ts
+// Run with: bun scripts/verify.ts
 
 const origin = "https://rawkode.dev";
 const did = "did:web:rawkode.dev";
@@ -59,11 +59,11 @@ for (let attempt = 1; attempt <= attempts; attempt++) {
 		.catch((error: unknown) => `request failed: ${String(error)}`);
 	if (!failure) {
 		console.log(`✓ ${origin} is healthy and publishes ${kemId} (Multikey)`);
-		Deno.exit(0);
+		process.exit(0);
 	}
 	console.error(`attempt ${attempt}/${attempts}: ${failure}`);
 	if (attempt < attempts) {
 		await new Promise((resolve) => setTimeout(resolve, delayMs));
 	}
 }
-Deno.exit(1);
+process.exit(1);

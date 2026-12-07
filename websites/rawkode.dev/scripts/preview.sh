@@ -17,9 +17,9 @@ esac
 case "${1:-}" in
   deploy)
     if [ -n "$name" ]; then
-      out=$(deno task wrangler preview --name "$name" --json)
+      out=$(bunx wrangler preview --name "$name" --json)
     else
-      out=$(deno task wrangler preview --json)
+      out=$(bunx wrangler preview --json)
     fi
     printf '%s\n' "$out"
     # A Preview with no URL is unreachable; fail instead of reporting success.
@@ -32,9 +32,9 @@ case "${1:-}" in
     ;;
   delete)
     if [ -n "$name" ]; then
-      exec deno task wrangler preview delete --name "$name" --skip-confirmation
+      exec bunx wrangler preview delete --name "$name" --skip-confirmation
     fi
-    exec deno task wrangler preview delete --skip-confirmation
+    exec bunx wrangler preview delete --skip-confirmation
     ;;
   *)
     echo "usage: sh scripts/preview.sh deploy|delete" >&2
