@@ -1,8 +1,0 @@
-{
-  "files": [
-    "src/layouts/Layout.astro"
-  ],
-  "insertBefore": "</body>",
-  "commentSyntax": "html",
-  "cspChecked": true
-}
