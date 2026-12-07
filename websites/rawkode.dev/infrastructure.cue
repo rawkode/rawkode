@@ -13,6 +13,16 @@ _account:              "0aeb879de8e3cdde5fb3d413025222ce"
 _secretsStoreId:       "492e5e40b9d64ebeac7e7a77db91ff6e" // default_secrets_store
 _repoKemKeySecretName: "rawkode-dev-repo-kem-key"
 
+// rawkode.academy's Infisical project. CI logs in with the job's GitHub OIDC
+// token as the machine identity in the INFISICAL_MACHINE_IDENTITY_ID
+// repository variable, which can read only this folder.
+_infisicalSecret: schema.#InfisicalSecret & {
+	projectId:   "6575a392d7a5ef0555ade86b"
+	environment: "production"
+	apiUrl:      "https://app.infisical.com"
+	secretPath:  "/projects/rawkode-dev"
+}
+
 infrastructure: {
 	// The cuenv-state R2 bucket that rawkode.academy uses. State is keyed by
 	// module path, so this repository's records never mix with its records.
@@ -21,8 +31,8 @@ infrastructure: {
 		bucket:          "cuenv-state"
 		region:          "auto"
 		endpoint:        "https://\(_account).r2.cloudflarestorage.com"
-		accessKeyId:     schema.#OnePasswordRef & {ref: "op://sa.rawkode.academy/cuenv-state/access-key-id"}
-		secretAccessKey: schema.#OnePasswordRef & {ref: "op://sa.rawkode.academy/cuenv-state/secret-access-key"}
+		accessKeyId:     _infisicalSecret & {secretName: "CUENV_STATE_ACCESS_KEY_ID"}
+		secretAccessKey: _infisicalSecret & {secretName: "CUENV_STATE_SECRET_ACCESS_KEY"}
 	}
 
 	// Selected with `cuenv -e production`, which also brings in the production
@@ -37,10 +47,10 @@ infrastructure: {
 				name:       _repoKemKeySecretName
 				scopes: ["workers"]
 				comment: "rawkode.dev Alteran PDS: P-256 key behind did:web:rawkode.dev#atproto_kem"
-				// The 1Password item is the source of truth, so the key never
-				// changes unless someone changes it there. Changing it rotates
-				// #atproto_kem and invalidates in-flight ATProto Spaces credentials.
-				value: schema.#OnePasswordRef & {ref: "op://sa.rawkode.academy/rawkode-dev-pds/repo-kem-key"}
+				// Infisical is the source of truth, so the key never changes unless
+				// someone changes it there. Changing it rotates #atproto_kem and
+				// invalidates in-flight ATProto Spaces credentials.
+				value: _infisicalSecret & {secretName: "REPO_KEM_KEY"}
 			}
 		}
 	}
