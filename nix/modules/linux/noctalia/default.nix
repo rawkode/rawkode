@@ -166,6 +166,12 @@ mkApp {
           # Follows the location schedule for day and night brightness.
           brightness.enable_scheduled_brightness = true;
 
+          # Warms the display between sunset and sunrise at the current location.
+          nightlight.enabled = true;
+          # Resolves coordinates from the public IP, so the sunset schedule
+          # follows the laptop when travelling.
+          location.auto_locate = true;
+
           control_center.width = 1080;
           dock.item_spacing = 8;
           notification.offset_x = 16;
