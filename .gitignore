@@ -2,3 +2,7 @@ node_modules
 ghostty
 
 .cuenv/
+
+# BEGIN cuenv infrastructure
+/cue.mod/gen/registry.terraform.io/cloudflare/cloudflare/
+# END cuenv infrastructure

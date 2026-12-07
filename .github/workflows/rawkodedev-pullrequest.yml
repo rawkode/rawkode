@@ -5,14 +5,22 @@ name: rawkode.dev-pullRequest
 on:
   pull_request:
     paths:
+    - '*.cue'
     - .github/workflows/rawkodedev-pullrequest.yml
     - cue.mod/**
+    - cue.mod/*.cue
+    - cue.mod/gen/*.cue
+    - cue.mod/gen/registry.terraform.io/*.cue
+    - cue.mod/gen/registry.terraform.io/cloudflare/*.cue
+    - cue.mod/gen/registry.terraform.io/cloudflare/cloudflare/*.cue
+    - cue.mod/gen/registry.terraform.io/cloudflare/cloudflare/resources/*.cue
+    - cue.mod/gen/registry.terraform.io/cloudflare/cloudflare/resources/cloudflare_secrets_store_secret/*.cue
+    - websites/*.cue
+    - websites/rawkode.dev/*.cue
     - websites/rawkode.dev/astro.config.mjs
     - websites/rawkode.dev/astro.config.mjs/**
-    - websites/rawkode.dev/deno.json
-    - websites/rawkode.dev/deno.json/**
-    - websites/rawkode.dev/deno.lock
-    - websites/rawkode.dev/deno.lock/**
+    - websites/rawkode.dev/bun.lock
+    - websites/rawkode.dev/bun.lock/**
     - websites/rawkode.dev/env.cue
     - websites/rawkode.dev/env.cue/**
     - websites/rawkode.dev/package.json
@@ -21,11 +29,10 @@ on:
     - websites/rawkode.dev/panda.config.ts/**
     - websites/rawkode.dev/postcss.config.cjs
     - websites/rawkode.dev/postcss.config.cjs/**
-    - websites/rawkode.dev/public/**/*
-    - websites/rawkode.dev/schema/**
-    - websites/rawkode.dev/scripts/**/*
-    - websites/rawkode.dev/src/**/*
-    - websites/rawkode.dev/styled-system/**/*
+    - websites/rawkode.dev/public/**
+    - websites/rawkode.dev/scripts/**
+    - websites/rawkode.dev/src/**
+    - websites/rawkode.dev/styled-system/**
     - websites/rawkode.dev/wrangler.jsonc
     - websites/rawkode.dev/wrangler.jsonc/**
     - websites/rawkode.dev/wrangler.preview-migrations.jsonc
@@ -33,47 +40,53 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
   cancel-in-progress: true
-permissions:
-  contents: read
-  checks: write
-  pull-requests: write
-  packages: write
 jobs:
   rawkode-dev-pullRequest:
+    permissions:
+      checks: write
+      contents: read
+      pull-requests: write
     name: rawkode.dev-pullRequest
     runs-on: ubuntu-latest
     environment: production
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 2
     - name: Setup cuenv (release)
       run: |-
-        arch="$(uname -m)"
-        case "$arch" in
-          x86_64|amd64) cuenv_asset="cuenv-linux-x64" ;;
-          aarch64|arm64) cuenv_asset="cuenv-linux-arm64" ;;
-          *) echo "Unsupported Linux architecture: $arch" >&2; exit 1 ;;
+        platform="$(uname -s)-$(uname -m)"
+        case "$platform" in
+          Linux-x86_64|Linux-amd64) cuenv_asset="cuenv-linux-x64" ;;
+          Linux-aarch64|Linux-arm64) cuenv_asset="cuenv-linux-arm64" ;;
+          Darwin-arm64) cuenv_asset="cuenv-darwin-arm64" ;;
+          *) echo "Unsupported platform: $platform" >&2; exit 1 ;;
         esac
-        cuenv_version="0.55.1"
+        cuenv_version="0.81.3"
+        if [ -z "$cuenv_version" ]; then
+          cuenv_version="latest"
+        fi
         if [ "$cuenv_version" = "latest" ]; then
           cuenv_url="https://github.com/cuenv/cuenv/releases/latest/download/${cuenv_asset}"
         else
           cuenv_url="https://github.com/cuenv/cuenv/releases/download/${cuenv_version}/${cuenv_asset}"
         fi
-        curl -sSL -o /usr/local/bin/cuenv "$cuenv_url" && chmod +x /usr/local/bin/cuenv && /usr/local/bin/cuenv sync -A
+        curl -fsSL -o /usr/local/bin/cuenv "$cuenv_url" && chmod +x /usr/local/bin/cuenv && /usr/local/bin/cuenv sync -A
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     - name: Setup 1Password
-      run: cuenv exec -- cuenv secrets setup onepassword
+      run: cuenv secrets setup onepassword
       env:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
-    - name: Setup Deno
-      uses: denoland/setup-deno@v2
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
       with:
-        cache: true
-        deno-version: v2.x
+        bun-version-file: websites/rawkode.dev/package.json
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '24'
     - name: 'Run pipeline: pullRequest'
       run: cuenv ci --pipeline pullRequest --path websites/rawkode.dev
       env:

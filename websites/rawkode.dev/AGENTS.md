@@ -3,5 +3,5 @@
 ## Deploy
 
 ```sh
-cuenv -e production exec deno task deploy
+cuenv -e production task deploy
 ```

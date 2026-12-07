@@ -15,6 +15,11 @@
   ],
   "observability": { "enabled": true },
 
+  // Drives Alteran's scheduled() handler: ATProto Spaces notification retries
+  // every minute and maintenance GC every few minutes. Production only:
+  // Previews have no triggers.
+  "triggers": { "crons": ["* * * * *"] },
+
   // Serve Worker Previews on workers.dev (pr-<number>-rawkode-dev.<subdomain>.workers.dev)
   // while production stays on the rawkode.dev custom domain only. Without this,
   // preview URLs follow workers_dev, which is off because of the route below.
@@ -58,6 +63,17 @@
       { "name": "ALTERAN_SEQUENCER", "class_name": "Sequencer" },
     ],
   },
+
+  // P-256 key behind did:web:rawkode.dev#atproto_kem, managed by
+  // infrastructure.cue (store_id and secret_name must match it). Production
+  // only: the previews block below does not bind it.
+  "secrets_store_secrets": [
+    {
+      "binding": "REPO_KEM_KEY",
+      "store_id": "492e5e40b9d64ebeac7e7a77db91ff6e",
+      "secret_name": "rawkode-dev-repo-kem-key",
+    },
+  ],
 
   "migrations": [
     { "tag": "v1", "new_classes": ["Sequencer"] },
