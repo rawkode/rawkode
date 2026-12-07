@@ -25,7 +25,11 @@ mkApp {
     lib.mkMerge [
       (mkStylixFishDisable { inherit lib options; })
       {
-        programs.fish.enable = true;
+        programs.fish = {
+          enable = true;
+          # One derivation per system package; rebuilt on every switch.
+          generateCompletions = false;
+        };
       }
     ];
 
@@ -55,6 +59,8 @@ mkApp {
 
         programs.fish = {
           enable = true;
+          # One derivation per installed package; rebuilt on every switch.
+          generateCompletions = false;
 
           plugins = [
             {
