@@ -31,6 +31,20 @@
           pkiBundle = "/var/lib/sbctl";
           # Each distinct kernel+initrd pair takes ~85M of the 511M ESP.
           configurationLimit = 3;
+
+          # Enrollment only succeeds while the firmware is in setup mode, which
+          # requires clearing the Secure Boot keys in the firmware menu. On the
+          # next boot systemd-boot enrolls the keys from pkiBundle; enforcement
+          # is then switched on in the firmware.
+          autoEnrollKeys = {
+            enable = true;
+            # Option ROMs and fwupd capsules are signed by Microsoft; without
+            # these keys the firmware can refuse to boot or update.
+            includeMicrosoftKeys = true;
+            # The preparation service starts during activation, so rebooting on
+            # success would restart the machine in the middle of a switch.
+            autoReboot = false;
+          };
         };
       };
     };
