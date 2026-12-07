@@ -286,6 +286,9 @@ mkApp {
                 "^firefox(-nightly)?$"
               ];
               default_workspace = 1;
+              # Browsers restore their last maximized state on launch; open them
+              # at the scrolling layout's default extent instead.
+              default_maximize = false;
             }
             {
               match.app_id = [
@@ -300,7 +303,7 @@ mkApp {
                 "^chatgpt$"
                 "^antigravity$"
               ];
-              default_workspace = 3;
+              default_workspace = 1;
             }
             {
               match.app_id = [
