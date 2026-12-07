@@ -45,22 +45,23 @@ const taskView = (entity: CanonicalEntity): Task => ({
 	title: entity.label,
 	revision: entity.revision,
 	bodyDocumentId: entity.bodyDocumentId,
-	status: entity.values["field:task:status"] === "completed"
-		? "completed"
-		: "open",
-	dueDate: typeof entity.values["field:task:due_date"] === "string"
-		? entity.values["field:task:due_date"]
-		: null,
+	status:
+		entity.values["field:task:status"] === "completed" ? "completed" : "open",
+	dueDate:
+		typeof entity.values["field:task:due_date"] === "string"
+			? entity.values["field:task:due_date"]
+			: null,
 	priority: ["low", "medium", "high"].includes(
-			String(entity.values["field:task:priority"]),
-		)
-		? entity.values["field:task:priority"] as Task["priority"]
+		String(entity.values["field:task:priority"]),
+	)
+		? (entity.values["field:task:priority"] as Task["priority"])
 		: "none",
-	projectId: typeof entity.values["field:task:project"] === "string"
-		? entity.values["field:task:project"]
-		: null,
+	projectId:
+		typeof entity.values["field:task:project"] === "string"
+			? entity.values["field:task:project"]
+			: null,
 	linkedEntityIds: Array.isArray(entity.values["field:task:links"])
-		? entity.values["field:task:links"] as string[]
+		? (entity.values["field:task:links"] as string[])
 		: [],
 });
 const fields = {
@@ -71,45 +72,57 @@ const fields = {
 	projectId: "field:task:project",
 	linkedEntityIds: "field:task:links",
 } as const;
-export const createTaskStore = (
-	{ db, store, createEntityRows, now, id }: Dependencies,
-) => {
+export const createTaskStore = ({
+	db,
+	store,
+	createEntityRows,
+	now,
+	id,
+}: Dependencies) => {
 	const receipt = (requestId: string) =>
-		db.select().from(auditEvents).where(
-			and(
-				eq(auditEvents.subjectType, "task-create"),
-				eq(auditEvents.subjectId, requestId),
-			),
-		).get();
+		db
+			.select()
+			.from(auditEvents)
+			.where(
+				and(
+					eq(auditEvents.subjectType, "task-create"),
+					eq(auditEvents.subjectId, requestId),
+				),
+			)
+			.get();
 	const getTask = (taskId: string): Task | null => {
 		if (!validTaskId(taskId)) throw new Error("Invalid task ID");
 		if (!receipt(taskId)) return null;
 		const entity = store.getEntity(taskId);
 		// Merged or archived entities must not accidentally become mutable task aliases.
-		return entity && !entity.archived && entity.id === taskId &&
-				entity.tagIds.includes(BASE_TAGS.task)
+		return entity &&
+			!entity.archived &&
+			entity.id === taskId &&
+			entity.tagIds.includes(BASE_TAGS.task)
 			? taskView(entity)
 			: null;
 	};
 	const checkLinks = (input: CreateTaskInput | UpdateTaskInput) => {
-		for (
-			const linkedId of [
-				...input.linkedEntityIds ?? [],
-				...input.projectId ? [input.projectId] : [],
-			]
-		) {
+		for (const linkedId of [
+			...(input.linkedEntityIds ?? []),
+			...(input.projectId ? [input.projectId] : []),
+		]) {
 			const entity = store.getEntity(linkedId);
 			if (!entity || entity.archived) {
 				throw new Error("Linked entity not found");
 			}
 			if (linkedId === input.projectId) {
-				const project = db.select({ id: entityTags.entityId }).from(entityTags)
-					.innerJoin(supertags, eq(supertags.id, entityTags.tagId)).where(
+				const project = db
+					.select({ id: entityTags.entityId })
+					.from(entityTags)
+					.innerJoin(supertags, eq(supertags.id, entityTags.tagId))
+					.where(
 						and(
 							eq(entityTags.entityId, entity.id),
 							eq(supertags.rootId, BASE_TAGS.project),
 						),
-					).get();
+					)
+					.get();
 				if (!project) {
 					throw new Error("Project must reference a project entity");
 				}
@@ -118,42 +131,61 @@ export const createTaskStore = (
 	};
 	const valuesFor = (input: CreateTaskInput | UpdateTaskInput) =>
 		Object.fromEntries(
-			Object.entries(fields).filter(([key]) =>
-				key in input && input[key as keyof typeof input] !== null
-			).map(([key, field]) => [field, input[key as keyof typeof input]]),
+			Object.entries(fields)
+				.filter(
+					([key]) => key in input && input[key as keyof typeof input] !== null,
+				)
+				.map(([key, field]) => [field, input[key as keyof typeof input]]),
 		);
 	return {
 		getTask,
 		listTasks: (options: TaskPageOptions = {}): TaskPage => {
 			const limit = options.limit ?? 100;
 			if (
-				!Number.isSafeInteger(limit) || limit < 1 || limit > 100 ||
-				options.cursor !== undefined && !validTaskId(options.cursor)
-			) throw new Error("Invalid task page");
-			const rows = db.select({ id: entities.id }).from(entities).where(and(
-				eq(entities.archived, false),
-				options.cursor ? gt(entities.id, options.cursor) : undefined,
-				exists(
-					db.select({ id: auditEvents.id }).from(auditEvents).where(
-						and(
-							eq(auditEvents.subjectType, "task-create"),
-							eq(auditEvents.subjectId, entities.id),
+				!Number.isSafeInteger(limit) ||
+				limit < 1 ||
+				limit > 100 ||
+				(options.cursor !== undefined && !validTaskId(options.cursor))
+			)
+				throw new Error("Invalid task page");
+			const rows = db
+				.select({ id: entities.id })
+				.from(entities)
+				.where(
+					and(
+						eq(entities.archived, false),
+						options.cursor ? gt(entities.id, options.cursor) : undefined,
+						exists(
+							db
+								.select({ id: auditEvents.id })
+								.from(auditEvents)
+								.where(
+									and(
+										eq(auditEvents.subjectType, "task-create"),
+										eq(auditEvents.subjectId, entities.id),
+									),
+								),
+						),
+						exists(
+							db
+								.select({ id: entityTags.entityId })
+								.from(entityTags)
+								.where(
+									and(
+										eq(entityTags.entityId, entities.id),
+										eq(entityTags.tagId, BASE_TAGS.task),
+									),
+								),
 						),
 					),
-				),
-				exists(
-					db.select({ id: entityTags.entityId }).from(entityTags).where(
-						and(
-							eq(entityTags.entityId, entities.id),
-							eq(entityTags.tagId, BASE_TAGS.task),
-						),
-					),
-				),
-			)).orderBy(asc(entities.id)).limit(limit + 1).all();
+				)
+				.orderBy(asc(entities.id))
+				.limit(limit + 1)
+				.all();
 			return {
-				tasks: rows.slice(0, limit).map((row) =>
-					taskView(store.getEntity(row.id)!)
-				),
+				tasks: rows
+					.slice(0, limit)
+					.map((row) => taskView(store.getEntity(row.id)!)),
 				nextCursor: rows.length > limit ? rows[limit - 1].id : null,
 			};
 		},
@@ -188,16 +220,18 @@ export const createTaskStore = (
 					provenance,
 					input.requestId,
 				);
-				tx.insert(auditEvents).values({
-					id: id(),
-					subjectType: "task-create",
-					subjectId: input.requestId,
-					revision: 1,
-					actor: provenance.actor,
-					cause: provenance.cause,
-					rationale: fingerprint,
-					createdAt: now(),
-				}).run();
+				tx.insert(auditEvents)
+					.values({
+						id: id(),
+						subjectType: "task-create",
+						subjectId: input.requestId,
+						revision: 1,
+						actor: provenance.actor,
+						cause: provenance.cause,
+						rationale: fingerprint,
+						createdAt: now(),
+					})
+					.run();
 				return { ok: true, task: getTask(input.requestId)! };
 			});
 		},
@@ -206,15 +240,18 @@ export const createTaskStore = (
 			raw: UpdateTaskInput,
 			provenance: MutationProvenance,
 		): TaskMutationResult => {
-			const input = parseUpdateTask(raw), current = getTask(taskId);
+			const input = parseUpdateTask(raw),
+				current = getTask(taskId);
 			if (!current) return { ok: false, error: "not_found", task: null };
 			if (current.revision !== input.expectedRevision) {
 				return { ok: false, error: "conflict", task: current };
 			}
 			checkLinks(input);
-			const clear = Object.entries(fields).filter(([key]) =>
-				key in input && input[key as keyof typeof input] === null
-			).map(([, field]) => field);
+			const clear = Object.entries(fields)
+				.filter(
+					([key]) => key in input && input[key as keyof typeof input] === null,
+				)
+				.map(([, field]) => field);
 			const result = store.setUserValues(
 				taskId,
 				valuesFor(input),

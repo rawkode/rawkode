@@ -36,23 +36,21 @@ test("pane URL codec preserves a validated root and repeated entity panes", () =
 });
 
 test("pane URL codec rejects missing roots, invalid order, duplicates, and bounds", () => {
-	for (
-		const values of [
-			[],
-			[encodePane(first)],
-			[encodePane(root), "document:daily:2026-09-11"],
-			[encodePane(root), encodePane(first), encodePane(first)],
-			[encodePane(root), "entity:not-a-uuid"],
-			[
-				encodePane(root),
-				...Array.from(
-					{ length: 8 },
-					(_, index) =>
-						`entity:00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
-				),
-			],
-		]
-	) {
+	for (const values of [
+		[],
+		[encodePane(first)],
+		[encodePane(root), "document:daily:2026-09-11"],
+		[encodePane(root), encodePane(first), encodePane(first)],
+		[encodePane(root), "entity:not-a-uuid"],
+		[
+			encodePane(root),
+			...Array.from(
+				{ length: 8 },
+				(_, index) =>
+					`entity:00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+			),
+		],
+	]) {
 		const params = new URLSearchParams();
 		values.forEach((value) => params.append("pane", value));
 		assert.equal(parsePaneStack(params).ok, false);
@@ -114,22 +112,24 @@ test("rapid navigation is serialized and the latest same-source intent wins", as
 });
 
 test("context panes round-trip with a validated calendar date and event notes", () => {
-	const contexts: PaneDescriptor[] = [root, {
-		kind: "events",
-		id: "2026-09-10",
-	}, { kind: "document", id: "event:account:primary:series:instance" }];
+	const contexts: PaneDescriptor[] = [
+		root,
+		{
+			kind: "events",
+			id: "2026-09-10",
+		},
+		{ kind: "document", id: "event:account:primary:series:instance" },
+	];
 	assert.deepEqual(
 		parsePaneStack(paneSearchParams(new URLSearchParams(), contexts)),
 		{ ok: true, panes: contexts },
 	);
-	for (
-		const invalid of [
-			"events:2026-02-30",
-			"people:2026-13-01",
-			"github:not-a-date",
-			"calendar:2026-09-10",
-		]
-	) {
+	for (const invalid of [
+		"events:2026-02-30",
+		"people:2026-13-01",
+		"github:not-a-date",
+		"calendar:2026-09-10",
+	]) {
 		assert.equal(
 			parsePaneStack(new URLSearchParams({ pane: invalid })).ok,
 			false,

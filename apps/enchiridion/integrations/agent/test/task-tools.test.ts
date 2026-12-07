@@ -88,20 +88,22 @@ test("voice task conflicts stay conflicts and uncertain writes never retry", asy
 			throw new Error("connection lost");
 		},
 	});
-	const update = await tools.taskUpdate.execute!({
-		id,
-		expectedRevision: 1,
-		status: "completed",
-	}, context);
+	const update = await tools.taskUpdate.execute!(
+		{
+			id,
+			expectedRevision: 1,
+			status: "completed",
+		},
+		context,
+	);
 	assert.equal((update as { result: { ok: boolean } }).result.ok, false);
 	const create = await tools.taskCreate.execute!({ title: "Plan" }, context);
 	assert.equal((create as { outcome: string }).outcome, "unknown");
 	assert.equal(writes, 1);
 });
 test("voice task permission gate prevents writes", async () => {
-	const { tools, calls } = setup(
-		{},
-		() => Promise.reject(new Error("Revoked")),
+	const { tools, calls } = setup({}, () =>
+		Promise.reject(new Error("Revoked")),
 	);
 	await assert.rejects(
 		() =>
@@ -131,22 +133,21 @@ test("voice task deadline prevents dispatch after delayed admin resolution", asy
 	});
 	const result = await tools.taskCreate.execute!({ title: "Plan" }, context);
 	assert.equal((result as { outcome: string }).outcome, "unknown");
-	resolveAdmin(
-		{
-			[Symbol.dispose]() {},
-			createTask: () => {
-				writes++;
-				return Promise.resolve({ ok: true, task });
-			},
-		} as unknown as TasksApi & VoiceSchemaApi & VoiceEntityApi & Disposable,
-	);
+	resolveAdmin({
+		[Symbol.dispose]() {},
+		createTask: () => {
+			writes++;
+			return Promise.resolve({ ok: true, task });
+		},
+	} as unknown as TasksApi & VoiceSchemaApi & VoiceEntityApi & Disposable);
 	await new Promise((resolve) => setTimeout(resolve, 1));
 	assert.equal(writes, 0);
 	await assert.rejects(
 		() =>
-			tools.taskCreate.execute!({ title: "Plan again" }, context) as Promise<
-				unknown
-			>,
+			tools.taskCreate.execute!(
+				{ title: "Plan again" },
+				context,
+			) as Promise<unknown>,
 		/uncertain/,
 	);
 });

@@ -92,9 +92,13 @@ const errorMessage = (
 ): string => {
 	const first = errors?.[0];
 	if (
-		first && typeof first === "object" && "message" in first &&
-		typeof first.message === "string" && first.message.trim()
-	) return first.message;
+		first &&
+		typeof first === "object" &&
+		"message" in first &&
+		typeof first.message === "string" &&
+		first.message.trim()
+	)
+		return first.message;
 	return fallback;
 };
 
@@ -111,7 +115,7 @@ export const createSupertagClient = (fetcher: Fetcher = fetch) => {
 			signal,
 		});
 		if (!response.ok) throw new Error("Supertags are unavailable.");
-		const result = await response.json() as { data?: T; errors?: unknown[] };
+		const result = (await response.json()) as { data?: T; errors?: unknown[] };
 		if (!result.data || result.errors?.length) {
 			throw new Error(
 				errorMessage(result.errors, "Supertags are unavailable."),
@@ -165,9 +169,9 @@ export const createSupertagClient = (fetcher: Fetcher = fetch) => {
 			return data.renameUserTag;
 		},
 		tagArchiveImpact: async (id: string): Promise<ArchiveImpact> => {
-			const data = await request<
-				{ me: { supertagArchiveImpact: ArchiveImpact } }
-			>(
+			const data = await request<{
+				me: { supertagArchiveImpact: ArchiveImpact };
+			}>(
 				`query ManagedSupertagArchiveImpact($id: ID!) {
 					me { supertagArchiveImpact(id: $id) { allowed entityCount descendantTagCount valueCount } }
 				}`,
@@ -239,10 +243,13 @@ export interface FieldDraft {
 	hasDefault: boolean;
 }
 
-const separated = (
-	value: string,
-): string[] => [
-	...new Set(value.split(/[\n,]/).map((part) => part.trim()).filter(Boolean)),
+const separated = (value: string): string[] => [
+	...new Set(
+		value
+			.split(/[\n,]/)
+			.map((part) => part.trim())
+			.filter(Boolean),
+	),
 ];
 
 export const defineFieldInput = (

@@ -14,9 +14,11 @@ export const endpoint = (env: CalendarEnv, path: string, people = false) => {
 	if (env.LOCAL_PROVIDER_ORIGIN) {
 		const url = new URL(env.LOCAL_PROVIDER_ORIGIN);
 		if (
-			url.origin !== env.LOCAL_PROVIDER_ORIGIN || url.protocol !== "http:" ||
+			url.origin !== env.LOCAL_PROVIDER_ORIGIN ||
+			url.protocol !== "http:" ||
 			!["localhost", "127.0.0.1"].includes(url.hostname)
-		) throw new Error("Invalid local provider");
+		)
+			throw new Error("Invalid local provider");
 		return new URL(path, url);
 	}
 	return new URL(
@@ -30,10 +32,13 @@ export const authorized = async (
 	connection: Connection,
 	scope: string,
 ) => {
-	const current = (await oauth.listConnections()).find((c) =>
-		c.id === connection.id && c.ownerId === connection.ownerId &&
-		c.providerId === "google" && c.status === "connected" &&
-		c.scopes.includes(scope)
+	const current = (await oauth.listConnections()).find(
+		(c) =>
+			c.id === connection.id &&
+			c.ownerId === connection.ownerId &&
+			c.providerId === "google" &&
+			c.status === "connected" &&
+			c.scopes.includes(scope),
 	);
 	if (!current) {
 		throw new Error(

@@ -258,8 +258,10 @@ export const textNodeSchema = z.strictObject({
 export const providerEntityReferenceSchema = z.strictObject({
 	provider: z.enum(["google", "github"]),
 	kind: z.enum(["person", "event", "issue", "pullRequest", "discussion"]),
-	// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this pattern rejects
-	id: validText(512).min(1).regex(/^[^\u0000-\u001f\u007f]+$/u),
+	id: validText(512)
+		.min(1)
+		// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this pattern rejects
+		.regex(/^[^\u0000-\u001f\u007f]+$/u),
 	label: validText(1_000).min(1),
 	avatarURL: httpURLSchema.optional(),
 	meta: validText(4_096).optional(),
@@ -421,11 +423,9 @@ const boundedJSONSchema = z.unknown().superRefine((value, context) => {
 			}
 			ancestors.add(entry.value);
 			stack.push({ ...entry, leave: true });
-			for (
-				const descriptor of Object.values(
-					Object.getOwnPropertyDescriptors(entry.value),
-				)
-			) {
+			for (const descriptor of Object.values(
+				Object.getOwnPropertyDescriptors(entry.value),
+			)) {
 				if (descriptor.get || descriptor.set) {
 					context.addIssue({
 						code: "custom",

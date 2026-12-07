@@ -35,9 +35,8 @@ export class Entities extends DurableObject<EntitiesEnv> {
 		super(ctx, env);
 		const db = drizzle(ctx.storage);
 		ctx.blockConcurrencyWhile(async () => {
-			this.#store = await initializeEntityStore(
-				db,
-				() => migrate(db, migrations),
+			this.#store = await initializeEntityStore(db, () =>
+				migrate(db, migrations),
 			);
 		});
 	}
@@ -109,10 +108,7 @@ export class Entities extends DurableObject<EntitiesEnv> {
 			provenance,
 		);
 	}
-	createEntity(
-		input: CreateEntityInput,
-		provenance: MutationProvenance,
-	) {
+	createEntity(input: CreateEntityInput, provenance: MutationProvenance) {
 		return this.#store.createEntity(input, provenance);
 	}
 	getEntity(id: string) {
@@ -245,10 +241,7 @@ class OwnerEntities extends RpcTarget implements EntitiesApi {
 			provenance,
 		);
 	}
-	createEntity(
-		input: CreateEntityInput,
-		provenance: MutationProvenance,
-	) {
+	createEntity(input: CreateEntityInput, provenance: MutationProvenance) {
 		return this.#entities.createEntity(input, provenance);
 	}
 	getEntity(id: string) {
@@ -310,9 +303,8 @@ class OwnerEntities extends RpcTarget implements EntitiesApi {
 /** Only trusted service bindings may assert an owner. */
 export class EntitiesAdmin extends WorkerEntrypoint<EntitiesEnv> {
 	admin(ownerId: string) {
-		if (
-			typeof ownerId !== "string" || !ownerId.trim() || ownerId.length > 200
-		) throw new Error("Unauthorized");
+		if (typeof ownerId !== "string" || !ownerId.trim() || ownerId.length > 200)
+			throw new Error("Unauthorized");
 		return new OwnerEntities(
 			this.env.ENTITIES.get(this.env.ENTITIES.idFromName(ownerId)),
 		);

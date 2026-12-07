@@ -24,9 +24,12 @@ export const requireString = (
 	max = 200,
 ): string => {
 	if (
-		typeof value !== "string" || !value.trim() || value.length > max ||
-		[...value].some((character) =>
-			character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127
+		typeof value !== "string" ||
+		!value.trim() ||
+		value.length > max ||
+		[...value].some(
+			(character) =>
+				character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127,
 		)
 	) {
 		throw new OAuthError(`Enter a valid ${name}.`);
@@ -38,6 +41,7 @@ export const requireScopes = (value: unknown): string[] => {
 	if (!Array.isArray(value) || value.length === 0 || value.length > 40) {
 		throw new OAuthError("Choose at least one scope (maximum 40).");
 	}
-	return [...new Set(value.map((scope) => requireString(scope, "scope", 200)))]
-		.sort();
+	return [
+		...new Set(value.map((scope) => requireString(scope, "scope", 200))),
+	].sort();
 };

@@ -73,7 +73,8 @@ const sourceURL = (value: unknown): string | undefined => {
 const section = (value: unknown): BriefingSection => {
 	const row = record(value);
 	if (
-		typeof row.partial !== "boolean" || row.sourceFreshness !== "unknown" ||
+		typeof row.partial !== "boolean" ||
+		row.sourceFreshness !== "unknown" ||
 		!["available", "unavailable"].includes(String(row.status))
 	) {
 		throw new Error("Invalid briefing freshness");
@@ -93,12 +94,14 @@ const projectBriefing = (value: unknown): DayBriefing => {
 		throw new Error("Invalid briefing result");
 	}
 	return {
-		...(row.sections === undefined ? {} : {
-			sections: {
-				calendar: section(record(row.sections).calendar),
-				github: section(record(row.sections).github),
-			},
-		}),
+		...(row.sections === undefined
+			? {}
+			: {
+					sections: {
+						calendar: section(record(row.sections).calendar),
+						github: section(record(row.sections).github),
+					},
+				}),
 		date: text(row.date, 10),
 		timeZone: text(row.timeZone, 100),
 		fetchedAt: timestamp(row.fetchedAt),
@@ -137,26 +140,32 @@ export const createDayCapabilities = (
 	const authorize = async () => {
 		const grant = await dependencies.currentGrant(ownerID, grantID);
 		if (
-			!grant || grant.ownerID !== ownerID || grant.grantID !== grantID ||
-			grant.expiresAt <= Date.now() || !grant.allowsDayBriefing
-		) throw new Error("Capability unavailable");
+			!grant ||
+			grant.ownerID !== ownerID ||
+			grant.grantID !== grantID ||
+			grant.expiresAt <= Date.now() ||
+			!grant.allowsDayBriefing
+		)
+			throw new Error("Capability unavailable");
 	};
 	return Object.freeze({
-		briefing: async (
-			input: { date: string; timeZone: string },
-		): Promise<DayBriefing> => {
+		briefing: async (input: {
+			date: string;
+			timeZone: string;
+		}): Promise<DayBriefing> => {
 			if (++calls > 4) throw new Error("Read budget exhausted");
 			if (
-				!input || Object.keys(input).some((key) =>
-					!["date", "timeZone"].includes(key)
-				) ||
+				!input ||
+				Object.keys(input).some((key) => !["date", "timeZone"].includes(key)) ||
 				typeof input.date !== "string" ||
 				!/^\d{4}-\d{2}-\d{2}$/.test(input.date) ||
 				!Number.isFinite(Date.parse(`${input.date}T00:00:00Z`)) ||
 				new Date(`${input.date}T00:00:00Z`).toISOString().slice(0, 10) !==
 					input.date ||
-				typeof input.timeZone !== "string" || input.timeZone.length > 100
-			) throw new Error("Invalid day");
+				typeof input.timeZone !== "string" ||
+				input.timeZone.length > 100
+			)
+				throw new Error("Invalid day");
 			try {
 				new Intl.DateTimeFormat("en", { timeZone: input.timeZone });
 			} catch {
@@ -171,9 +180,11 @@ export const createDayCapabilities = (
 			await authorize();
 			const result = projectBriefing(raw);
 			if (
-				result.date !== input.date || result.timeZone !== input.timeZone ||
+				result.date !== input.date ||
+				result.timeZone !== input.timeZone ||
 				JSON.stringify(result).length > 24_000
-			) throw new Error("Invalid briefing result");
+			)
+				throw new Error("Invalid briefing result");
 			return result;
 		},
 	});

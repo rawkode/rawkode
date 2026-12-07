@@ -18,22 +18,24 @@ test("integration registry searches return canonical references only", async () 
 			Response.json({
 				data: {
 					me: {
-						entities: [{
-							id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-							label: "Ada Lovelace",
-							bodyDocumentId: "entity:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-							tagIds: ["base:person", "integration:google:contact"],
-							rootId: "base:person",
-						}],
+						entities: [
+							{
+								id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+								label: "Ada Lovelace",
+								bodyDocumentId: "entity:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+								tagIds: ["base:person", "integration:google:contact"],
+								rootId: "base:person",
+							},
+						],
 					},
 				},
 			}),
 		);
 	};
 	try {
-		const people = await editorRegistry.entities.find((entry) =>
-			entry.id === "google.people"
-		)!.search("ada");
+		const people = await editorRegistry.entities
+			.find((entry) => entry.id === "google.people")!
+			.search("ada");
 		assert.equal(people.length, 1);
 		assert.deepEqual(people[0], {
 			version: 1,
@@ -56,13 +58,16 @@ test("external insertion accepts canonical references and rejects legacy provide
 		presentation: "mention" as const,
 	};
 	assert.deepEqual(canonicalEntityInsertion(canonical), canonical);
-	assert.throws(() =>
-		canonicalEntityInsertion({
-			provider: "google",
-			kind: "person",
-			id: "connection:people/1",
-			label: "Ada Lovelace",
-		}), /canonical entity/i);
+	assert.throws(
+		() =>
+			canonicalEntityInsertion({
+				provider: "google",
+				kind: "person",
+				id: "connection:people/1",
+				label: "Ada Lovelace",
+			}),
+		/canonical entity/i,
+	);
 });
 
 test("canonical editor search forwards the Person scope and cancellation signal", async () => {
@@ -76,27 +81,29 @@ test("canonical editor search forwards the Person scope and cancellation signal"
 			query: "ada",
 			rootId: "base:person",
 		});
-		return Promise.resolve(Response.json({
-			data: {
-				me: {
-					entities: [{
-						id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-						label: "Ada Lovelace",
-						bodyDocumentId: "entity:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-						tagIds: ["base:person"],
-						rootId: "base:person",
-					}],
+		return Promise.resolve(
+			Response.json({
+				data: {
+					me: {
+						entities: [
+							{
+								id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+								label: "Ada Lovelace",
+								bodyDocumentId: "entity:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+								tagIds: ["base:person"],
+								rootId: "base:person",
+							},
+						],
+					},
 				},
-			},
-		}));
+			}),
+		);
 	};
 	try {
 		assert.equal(
-			(await searchCanonicalEntities(
-				"ada",
-				"base:person",
-				controller.signal,
-			))[0]?.label,
+			(
+				await searchCanonicalEntities("ada", "base:person", controller.signal)
+			)[0]?.label,
 			"Ada Lovelace",
 		);
 	} finally {
@@ -111,36 +118,42 @@ test("canonical quick-create uses a chosen Supertag and no field values", async 
 		calls++;
 		const body = JSON.parse(String(init?.body));
 		if (body.query.includes("EditorSupertags")) {
-			return Promise.resolve(Response.json({
-				data: {
-					me: {
-						supertags: [{
-							id: "base:person",
-							name: "Person",
-							kind: "base",
-							parentId: null,
-							rootId: "base:person",
-							archived: false,
-						}],
+			return Promise.resolve(
+				Response.json({
+					data: {
+						me: {
+							supertags: [
+								{
+									id: "base:person",
+									name: "Person",
+									kind: "base",
+									parentId: null,
+									rootId: "base:person",
+									archived: false,
+								},
+							],
+						},
 					},
-				},
-			}));
+				}),
+			);
 		}
 		assert.match(body.query, /createEntity\(input:/);
 		assert.deepEqual(body.variables, {
 			label: "Grace Hopper",
 			tagIds: ["base:person"],
 		});
-		return Promise.resolve(Response.json({
-			data: {
-				createEntity: {
-					id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-					label: "Grace Hopper",
-					bodyDocumentId: "entity:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
-					tagIds: ["base:person"],
+		return Promise.resolve(
+			Response.json({
+				data: {
+					createEntity: {
+						id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+						label: "Grace Hopper",
+						bodyDocumentId: "entity:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+						tagIds: ["base:person"],
+					},
 				},
-			},
-		}));
+			}),
+		);
 	};
 	try {
 		assert.equal((await listCanonicalSupertags())[0]?.name, "Person");

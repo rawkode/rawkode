@@ -29,9 +29,12 @@ export const beginInstallation = async (
 ): Promise<string> => {
 	const owner = required(ownerId, "owner", 200);
 	const state = stateToken();
-	await db.prepare(
-		"INSERT INTO github_setup_sessions(state_hash,owner_id,expires_at) VALUES (?, ?, ?)",
-	).bind(await sha256(state), owner, now + 10 * 60_000).run();
+	await db
+		.prepare(
+			"INSERT INTO github_setup_sessions(state_hash,owner_id,expires_at) VALUES (?, ?, ?)",
+		)
+		.bind(await sha256(state), owner, now + 10 * 60_000)
+		.run();
 	return state;
 };
 
@@ -45,9 +48,12 @@ export const claimInstallation = async (
 		throw new Error("Invalid installation state");
 	}
 	const stateHash = await sha256(state);
-	const session = await db.prepare(
-		"SELECT owner_id FROM github_setup_sessions WHERE state_hash = ? AND expires_at > ?",
-	).bind(stateHash, now).first<{ owner_id: string }>();
+	const session = await db
+		.prepare(
+			"SELECT owner_id FROM github_setup_sessions WHERE state_hash = ? AND expires_at > ?",
+		)
+		.bind(stateHash, now)
+		.first<{ owner_id: string }>();
 	if (!session) throw new Error("Installation state expired or already used");
 	const value: InstallationIdentity = {
 		installationId: installationId(identity.installationId),
@@ -60,11 +66,14 @@ export const claimInstallation = async (
 		throw new Error("Invalid GitHub installation target");
 	}
 	const results = await db.batch([
-		db.prepare(
-			"DELETE FROM github_setup_sessions WHERE state_hash = ? AND owner_id = ? AND expires_at > ?",
-		).bind(stateHash, value.ownerId, now),
-		db.prepare(
-			`INSERT INTO github_installations
+		db
+			.prepare(
+				"DELETE FROM github_setup_sessions WHERE state_hash = ? AND owner_id = ? AND expires_at > ?",
+			)
+			.bind(stateHash, value.ownerId, now),
+		db
+			.prepare(
+				`INSERT INTO github_installations
         (installation_id,owner_id,account_id,account_login,target_type,status,created_at,updated_at)
        VALUES (?, ?, ?, ?, ?, 'active', ?, ?)
        ON CONFLICT(installation_id) DO UPDATE SET
@@ -74,15 +83,16 @@ export const claimInstallation = async (
          status='active',
          updated_at=excluded.updated_at
        WHERE github_installations.owner_id=excluded.owner_id`,
-		).bind(
-			value.installationId,
-			value.ownerId,
-			value.accountId,
-			value.accountLogin,
-			value.targetType,
-			now,
-			now,
-		),
+			)
+			.bind(
+				value.installationId,
+				value.ownerId,
+				value.accountId,
+				value.accountLogin,
+				value.targetType,
+				now,
+				now,
+			),
 	]);
 	if (results[0]?.meta.changes !== 1 || results[1]?.meta.changes !== 1) {
 		throw new Error("GitHub installation is already owned by another account");
@@ -94,24 +104,27 @@ export const installationOwner = async (
 	db: D1Database,
 	value: unknown,
 ): Promise<InstallationIdentity | null> => {
-	const row = await db.prepare(
-		`SELECT installation_id,owner_id,account_id,account_login,target_type
+	const row = await db
+		.prepare(
+			`SELECT installation_id,owner_id,account_id,account_login,target_type
        FROM github_installations WHERE installation_id = ?`,
-	).bind(installationId(value)).first<{
-		installation_id: string;
-		owner_id: string;
-		account_id: string;
-		account_login: string;
-		target_type: "User" | "Organization";
-	}>();
+		)
+		.bind(installationId(value))
+		.first<{
+			installation_id: string;
+			owner_id: string;
+			account_id: string;
+			account_login: string;
+			target_type: "User" | "Organization";
+		}>();
 	return row
 		? {
-			installationId: row.installation_id,
-			ownerId: row.owner_id,
-			accountId: row.account_id,
-			accountLogin: row.account_login,
-			targetType: row.target_type,
-		}
+				installationId: row.installation_id,
+				ownerId: row.owner_id,
+				accountId: row.account_id,
+				accountLogin: row.account_login,
+				targetType: row.target_type,
+			}
 		: null;
 };
 
@@ -119,17 +132,20 @@ export const listInstallations = async (
 	db: D1Database,
 	ownerId: string,
 ): Promise<InstallationIdentity[]> => {
-	const { results } = await db.prepare(
-		`SELECT installation_id,owner_id,account_id,account_login,target_type
+	const { results } = await db
+		.prepare(
+			`SELECT installation_id,owner_id,account_id,account_login,target_type
        FROM github_installations WHERE owner_id = ? AND status != 'deleted'
        ORDER BY account_login,installation_id`,
-	).bind(required(ownerId, "owner", 200)).all<{
-		installation_id: string;
-		owner_id: string;
-		account_id: string;
-		account_login: string;
-		target_type: "User" | "Organization";
-	}>();
+		)
+		.bind(required(ownerId, "owner", 200))
+		.all<{
+			installation_id: string;
+			owner_id: string;
+			account_id: string;
+			account_login: string;
+			target_type: "User" | "Organization";
+		}>();
 	return results.map((row) => ({
 		installationId: row.installation_id,
 		ownerId: row.owner_id,
@@ -144,17 +160,20 @@ export const setInstallationStatus = (
 	id: string,
 	status: "active" | "suspended" | "deleted",
 ): Promise<D1Result<unknown>> =>
-	db.prepare(
-		"UPDATE github_installations SET status = ?, updated_at = ? WHERE installation_id = ?",
-	).bind(status, Date.now(), installationId(id)).run();
+	db
+		.prepare(
+			"UPDATE github_installations SET status = ?, updated_at = ? WHERE installation_id = ?",
+		)
+		.bind(status, Date.now(), installationId(id))
+		.run();
 
 export const deleteExpiredSetupSessions = (
 	db: D1Database,
 	now = Date.now(),
 ): Promise<D1Result<unknown>> =>
-	db.prepare("DELETE FROM github_setup_sessions WHERE expires_at <= ?").bind(
-		now,
-	)
+	db
+		.prepare("DELETE FROM github_setup_sessions WHERE expires_at <= ?")
+		.bind(now)
 		.run();
 
 export const activeInstallationIds = async (
@@ -164,9 +183,12 @@ export const activeInstallationIds = async (
 	if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
 		throw new Error("Invalid installation batch size");
 	}
-	const { results } = await db.prepare(
-		"SELECT installation_id FROM github_installations WHERE status='active' ORDER BY updated_at LIMIT ?",
-	).bind(limit).all<{ installation_id: string }>();
+	const { results } = await db
+		.prepare(
+			"SELECT installation_id FROM github_installations WHERE status='active' ORDER BY updated_at LIMIT ?",
+		)
+		.bind(limit)
+		.all<{ installation_id: string }>();
 	return results.map((row) => row.installation_id);
 };
 
@@ -174,6 +196,9 @@ export const touchInstallation = (
 	db: D1Database,
 	id: string,
 ): Promise<D1Result<unknown>> =>
-	db.prepare(
-		"UPDATE github_installations SET updated_at=? WHERE installation_id=?",
-	).bind(Date.now(), installationId(id)).run();
+	db
+		.prepare(
+			"UPDATE github_installations SET updated_at=? WHERE installation_id=?",
+		)
+		.bind(Date.now(), installationId(id))
+		.run();

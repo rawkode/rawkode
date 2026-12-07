@@ -27,14 +27,20 @@ export const syncCalendar = async (
 	await authorized(oauth, connection, scopes.calendars);
 	const id = connection.id;
 	const db = env.DB;
-	await db.prepare(
-		"INSERT OR IGNORE INTO calendar_syncs (connection_id, owner_id) VALUES (?, ?)",
-	).bind(id, connection.ownerId).run();
+	await db
+		.prepare(
+			"INSERT OR IGNORE INTO calendar_syncs (connection_id, owner_id) VALUES (?, ?)",
+		)
+		.bind(id, connection.ownerId)
+		.run();
 	const run = crypto.randomUUID();
-	const cursor = await db.prepare(
-		`UPDATE calendar_syncs SET lease = ?, lease_until = ? WHERE connection_id = ?
+	const cursor = await db
+		.prepare(
+			`UPDATE calendar_syncs SET lease = ?, lease_until = ? WHERE connection_id = ?
     AND (lease_until IS NULL OR lease_until < ?) RETURNING sync_token, synced_at`,
-	).bind(run, Date.now() + 120_000, id, Date.now()).first<Cursor>();
+		)
+		.bind(run, Date.now() + 120_000, id, Date.now())
+		.first<Cursor>();
 	if (!cursor) {
 		throw new CalendarError("This calendar is already syncing. Retry shortly.");
 	}
@@ -65,9 +71,10 @@ export const syncCalendar = async (
 				pageToken = undefined;
 				restarted = true;
 				changed = 0;
-				await db.prepare("DELETE FROM calendar_staging WHERE run_id = ?").bind(
-					run,
-				).run();
+				await db
+					.prepare("DELETE FROM calendar_staging WHERE run_id = ?")
+					.bind(run)
+					.run();
 				continue;
 			}
 			if (!response.ok) {
@@ -77,12 +84,15 @@ export const syncCalendar = async (
 						: "Google Calendar could not be synced. Retry shortly.",
 				);
 			}
-			const body = await response.json() as EventPage;
+			const body = (await response.json()) as EventPage;
 			if (
 				!Array.isArray(body.items) ||
-				body.items.some((event) =>
-					!event || typeof event.id !== "string" || !event.id ||
-					event.id.length > 1024
+				body.items.some(
+					(event) =>
+						!event ||
+						typeof event.id !== "string" ||
+						!event.id ||
+						event.id.length > 1024,
 				)
 			) {
 				throw new CalendarError("Google returned an invalid events page.");
@@ -90,23 +100,26 @@ export const syncCalendar = async (
 			if (body.items.length) {
 				await db.batch(
 					body.items.map((event) =>
-						db.prepare(
-							"INSERT OR REPLACE INTO calendar_staging (run_id, event_id, data, cancelled) VALUES (?, ?, ?, ?)",
-						)
+						db
+							.prepare(
+								"INSERT OR REPLACE INTO calendar_staging (run_id, event_id, data, cancelled) VALUES (?, ?, ?, ?)",
+							)
 							.bind(
 								run,
 								event.id,
 								JSON.stringify(event),
 								event.status === "cancelled" ? 1 : 0,
-							)
+							),
 					),
 				);
 			}
 			changed += body.items.length;
-			const renewed = await db.prepare(
-				"UPDATE calendar_syncs SET lease_until = ? WHERE connection_id = ? AND lease = ? AND lease_until > ?",
-			)
-				.bind(Date.now() + 120_000, id, run, Date.now()).run();
+			const renewed = await db
+				.prepare(
+					"UPDATE calendar_syncs SET lease_until = ? WHERE connection_id = ? AND lease = ? AND lease_until > ?",
+				)
+				.bind(Date.now() + 120_000, id, run, Date.now())
+				.run();
 			if (!renewed.meta.changes) {
 				throw new CalendarError("The sync lease expired. Retry the sync.");
 			}
@@ -114,7 +127,8 @@ export const syncCalendar = async (
 				if (
 					typeof body.nextPageToken !== "string" ||
 					body.nextPageToken === pageToken
-				) throw new CalendarError("Google returned an invalid page cursor.");
+				)
+					throw new CalendarError("Google returned an invalid page cursor.");
 				pageToken = body.nextPageToken;
 				continue;
 			}
@@ -132,18 +146,21 @@ export const syncCalendar = async (
 		const gate =
 			"EXISTS (SELECT 1 FROM calendar_syncs WHERE connection_id = ? AND lease = ? AND lease_until > ?)";
 		const result = await db.batch([
-			db.prepare(
-				`DELETE FROM calendar_events WHERE connection_id = ? AND ${gate}
+			db
+				.prepare(
+					`DELETE FROM calendar_events WHERE connection_id = ? AND ${gate}
         AND (? = 1 OR event_id IN (SELECT event_id FROM calendar_staging WHERE run_id = ? AND cancelled = 1))`,
-			)
+				)
 				.bind(id, id, run, now, syncToken === null ? 1 : 0, run),
-			db.prepare(`INSERT INTO calendar_events (connection_id, event_id, data)
+			db
+				.prepare(`INSERT INTO calendar_events (connection_id, event_id, data)
         SELECT ?, event_id, data FROM calendar_staging WHERE run_id = ? AND cancelled = 0 AND ${gate}
         ON CONFLICT(connection_id, event_id) DO UPDATE SET data = excluded.data`)
 				.bind(id, run, id, run, now),
-			db.prepare(
-				"UPDATE calendar_syncs SET sync_token = ?, synced_at = ?, lease = NULL, lease_until = NULL WHERE connection_id = ? AND lease = ? AND lease_until > ?",
-			)
+			db
+				.prepare(
+					"UPDATE calendar_syncs SET sync_token = ?, synced_at = ?, lease = NULL, lease_until = NULL WHERE connection_id = ? AND lease = ? AND lease_until > ?",
+				)
 				.bind(nextSyncToken, now, id, run, now),
 		]);
 		if (result[2].meta.changes !== 1) {
@@ -153,9 +170,11 @@ export const syncCalendar = async (
 	} finally {
 		await db.batch([
 			db.prepare("DELETE FROM calendar_staging WHERE run_id = ?").bind(run),
-			db.prepare(
-				"UPDATE calendar_syncs SET lease = NULL, lease_until = NULL WHERE connection_id = ? AND lease = ?",
-			).bind(id, run),
+			db
+				.prepare(
+					"UPDATE calendar_syncs SET lease = NULL, lease_until = NULL WHERE connection_id = ? AND lease = ?",
+				)
+				.bind(id, run),
 		]);
 	}
 };

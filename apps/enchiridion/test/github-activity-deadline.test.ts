@@ -29,13 +29,15 @@ test("activity shares a session across pages and returns completed rows when a p
 							pages.push(page);
 							if (page === 2) return new Promise(() => {});
 							return Promise.resolve({
-								items: [{
-									id: "event",
-									type: "IssuesEvent",
-									payload: {
-										issue: { title: "Retain completed page", number: 1 },
+								items: [
+									{
+										id: "event",
+										type: "IssuesEvent",
+										payload: {
+											issue: { title: "Retain completed page", number: 1 },
+										},
 									},
-								}],
+								],
 								nextPage: 2,
 							});
 						},
@@ -93,7 +95,7 @@ test("activity marks provider page errors partial while preserving completed row
 	const { context } = activityFixture((page) =>
 		page === 1
 			? Promise.resolve({ items: [sampleEvent], nextPage: 2 })
-			: Promise.reject(new Error("Provider unavailable"))
+			: Promise.reject(new Error("Provider unavailable")),
 	);
 	const result = await loadGitHubActivityResult(context);
 	assert.equal(result.partial, true);
@@ -109,7 +111,7 @@ test("activity connection failures and exhausted budgets are partial, empty succ
 		partial: true,
 	});
 	const exhausted = activityFixture(() =>
-		Promise.resolve({ items: [], nextPage: null })
+		Promise.resolve({ items: [], nextPage: null }),
 	);
 	assert.deepEqual(await loadGitHubActivityResult(exhausted.context, 0), {
 		rows: [],
@@ -125,7 +127,7 @@ test("activity connection failures and exhausted budgets are partial, empty succ
 	});
 	assert.equal(noAccounts.calls(), 0);
 	const emptyPage = activityFixture(() =>
-		Promise.resolve({ items: [], nextPage: null })
+		Promise.resolve({ items: [], nextPage: null }),
 	);
 	assert.deepEqual(await loadGitHubActivityResult(emptyPage.context), {
 		rows: [],
@@ -134,7 +136,7 @@ test("activity connection failures and exhausted budgets are partial, empty succ
 });
 test("activity pagination cap marks truncated success partial", async () => {
 	const fixture = activityFixture((page) =>
-		Promise.resolve({ items: [], nextPage: page + 1 })
+		Promise.resolve({ items: [], nextPage: page + 1 }),
 	);
 	assert.deepEqual(await loadGitHubActivityResult(fixture.context), {
 		rows: [],
@@ -144,12 +146,15 @@ test("activity pagination cap marks truncated success partial", async () => {
 });
 test("GraphQL activity rows and partial metadata share one provider request", async () => {
 	const fixture = activityFixture(() =>
-		Promise.resolve({ items: [sampleEvent], nextPage: null })
+		Promise.resolve({ items: [sampleEvent], nextPage: null }),
 	);
-	const { schema, fieldResolver } = composeSchema([githubGraphql, {
-		typeDefs: "",
-		fields: { "User.today": () => ({ date: "2026-09-13" }) },
-	}]);
+	const { schema, fieldResolver } = composeSchema([
+		githubGraphql,
+		{
+			typeDefs: "",
+			fields: { "User.today": () => ({ date: "2026-09-13" }) },
+		},
+	]);
 	const result = await execute({
 		schema,
 		fieldResolver,
@@ -180,9 +185,7 @@ test("activity account session failure is partial and keeps another account's ro
 			GITHUB_ADMIN: {
 				admin: () => {
 					if (++sessions === 3) {
-						return Promise.reject(
-							new Error("Second account unavailable"),
-						);
+						return Promise.reject(new Error("Second account unavailable"));
 					}
 					return Promise.resolve({
 						listConnections: () =>

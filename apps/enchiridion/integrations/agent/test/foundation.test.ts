@@ -41,11 +41,13 @@ test("session broker authenticates and enforces same-origin before spending", as
 		401,
 	);
 	assert.equal(
-		(await fetchVoiceSession(
-			request(input, "https://evil.example"),
-			env,
-			dependencies,
-		)).status,
+		(
+			await fetchVoiceSession(
+				request(input, "https://evil.example"),
+				env,
+				dependencies,
+			)
+		).status,
 		403,
 	);
 	assert.equal(reservations, 0);
@@ -96,12 +98,14 @@ test("session broker fixes provider configuration and returns only transport fie
 });
 test("request cannot inject owner, model or oversized SDP", async () => {
 	let reserved = false;
-	for (
-		const body of [{ ...input, ownerID: "victim" }, {
+	for (const body of [
+		{ ...input, ownerID: "victim" },
+		{
 			...input,
 			model: "other",
-		}, { ...input, sdp: "v=0" + "x".repeat(70_000) }]
-	) {
+		},
+		{ ...input, sdp: "v=0" + "x".repeat(70_000) },
+	]) {
 		const response = await fetchVoiceSession(request(body), env, {
 			authenticate: authenticated,
 			reserve: () => {
@@ -201,9 +205,11 @@ test("typed day capability rejects invalid dates, foreign identity arguments and
 		/Invalid time zone/,
 	);
 	await assert.rejects(
-		capability.briefing(
-			{ date: "2026-09-13", timeZone: "UTC", ownerID: "victim" } as never,
-		),
+		capability.briefing({
+			date: "2026-09-13",
+			timeZone: "UTC",
+			ownerID: "victim",
+		} as never),
 		/Invalid day/,
 	);
 	assert.equal(
@@ -225,24 +231,30 @@ test("briefing strips internal fields from every output level and validates perm
 		fetchedAt: "2026-09-13T00:00:00Z",
 		partial: false,
 		internalCredential: "top-secret",
-		sources: [{
-			id: "s",
-			title: "Source",
-			internalCredential: "source-secret",
-		}],
-		events: [{
-			id: "e",
-			title: "Meeting",
-			start: "2026-09-13T10:00:00Z",
-			end: "2026-09-13T11:00:00Z",
-			internalCredential: "event-secret",
-		}],
-		github: [{
-			id: "g",
-			title: "Pull request",
-			action: "opened",
-			internalCredential: "github-secret",
-		}],
+		sources: [
+			{
+				id: "s",
+				title: "Source",
+				internalCredential: "source-secret",
+			},
+		],
+		events: [
+			{
+				id: "e",
+				title: "Meeting",
+				start: "2026-09-13T10:00:00Z",
+				end: "2026-09-13T11:00:00Z",
+				internalCredential: "event-secret",
+			},
+		],
+		github: [
+			{
+				id: "g",
+				title: "Pull request",
+				action: "opened",
+				internalCredential: "github-secret",
+			},
+		],
 	};
 	const capability = createDayCapabilities("alice", "grant", {
 		currentGrant: () =>
@@ -259,12 +271,14 @@ test("briefing strips internal fields from every output level and validates perm
 		timeZone: "UTC",
 	});
 	assert.ok(!JSON.stringify(result).includes("secret"));
-	assert.deepEqual(result.events, [{
-		id: "e",
-		title: "Meeting",
-		start: "2026-09-13T10:00:00Z",
-		end: "2026-09-13T11:00:00Z",
-	}]);
+	assert.deepEqual(result.events, [
+		{
+			id: "e",
+			title: "Meeting",
+			start: "2026-09-13T10:00:00Z",
+			end: "2026-09-13T11:00:00Z",
+		},
+	]);
 	raw.events[0]!.start = "not-a-time";
 	await assert.rejects(
 		capability.briefing({ date: "2026-09-13", timeZone: "UTC" }),
@@ -300,17 +314,15 @@ test("post-creation permission failure cannot downgrade known session receipt", 
 });
 
 test("only explicit provider client rejections release the reservation", async () => {
-	for (
-		const [status, body, expected] of [
-			[400, { error: { code: "model_not_found" } }, "rejected"],
-			[401, { error: { type: "authentication_error" } }, "rejected"],
-			[403, { error: { type: "permission_error" } }, "rejected"],
-			[404, { error: { type: "not_found_error" } }, "rejected"],
-			[400, { error: "unstructured response" }, "unknown"],
-			[500, { error: { code: "model_not_found" } }, "unknown"],
-			[429, { error: { type: "invalid_request_error" } }, "unknown"],
-		] as const
-	) {
+	for (const [status, body, expected] of [
+		[400, { error: { code: "model_not_found" } }, "rejected"],
+		[401, { error: { type: "authentication_error" } }, "rejected"],
+		[403, { error: { type: "permission_error" } }, "rejected"],
+		[404, { error: { type: "not_found_error" } }, "rejected"],
+		[400, { error: "unstructured response" }, "unknown"],
+		[500, { error: { code: "model_not_found" } }, "unknown"],
+		[429, { error: { type: "invalid_request_error" } }, "unknown"],
+	] as const) {
 		const outcomes: SessionOutcome[] = [];
 		const response = await fetchVoiceSession(request(), env, {
 			authenticate: authenticated,
@@ -331,10 +343,13 @@ test("only explicit provider client rejections release the reservation", async (
 });
 
 test("voice resume supplies validated history as messages to provider and sideband", async () => {
-	const history = [{ role: "user", content: "Create a task called Ship" }, {
-		role: "assistant",
-		content: "When is it due?",
-	}];
+	const history = [
+		{ role: "user", content: "Create a task called Ship" },
+		{
+			role: "assistant",
+			content: "When is it due?",
+		},
+	];
 	let attached = false;
 	const response = await fetchVoiceSession(
 		request({ ...input, history }),
@@ -348,15 +363,18 @@ test("voice resume supplies validated history as messages to provider and sideba
 				}),
 			fetch: (_url, options) => {
 				const body = JSON.parse(String(options?.body));
-				assert.deepEqual(body.session.input, [{
-					type: "message",
-					role: "user",
-					content: [{ type: "input_text", text: history[0].content }],
-				}, {
-					type: "message",
-					role: "assistant",
-					content: [{ type: "output_text", text: history[1].content }],
-				}]);
+				assert.deepEqual(body.session.input, [
+					{
+						type: "message",
+						role: "user",
+						content: [{ type: "input_text", text: history[0].content }],
+					},
+					{
+						type: "message",
+						role: "assistant",
+						content: [{ type: "output_text", text: history[1].content }],
+					},
+				]);
 				assert.equal(
 					body.session.instructions.includes(history[0].content),
 					false,

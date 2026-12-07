@@ -45,8 +45,9 @@ test("voice code results drop generated logs and reject oversized UTF8 data", ()
 			logs: ["private debug data"],
 		}),
 	).toEqual({ result: { events: [] } });
-	expect(() => boundedVoiceToolResult({ result: "界".repeat(10_000) }))
-		.toThrow();
+	expect(() =>
+		boundedVoiceToolResult({ result: "界".repeat(10_000) }),
+	).toThrow();
 	const cyclic: Record<string, unknown> = {};
 	cyclic.self = cyclic;
 	expect(() => boundedVoiceToolResult({ result: cyclic })).toThrow();
@@ -70,11 +71,13 @@ test("voice host deadline disposes outstanding entrypoint and worker handles", a
 		loader,
 		(tracked) => ({
 			execute: () => {
-				tracked.load({
-					mainModule: "a.js",
-					modules: { "a.js": "" },
-					compatibilityDate: "2026-07-11",
-				}).getEntrypoint();
+				tracked
+					.load({
+						mainModule: "a.js",
+						modules: { "a.js": "" },
+						compatibilityDate: "2026-07-11",
+					})
+					.getEntrypoint();
 				return new Promise(() => {});
 			},
 		}),
@@ -115,13 +118,11 @@ test("voice host abort disposes handles without waiting for an uncooperative exe
 });
 
 test("voice executor failures retain safe classification without leaking error text", () => {
-	for (
-		const [error, expected] of [
-			["provider said private secret", "executor_failed"],
-			["Voice execution deadline or cancellation", "executor_deadline"],
-			["Voice execution canceled", "executor_cancelled"],
-		]
-	) {
+	for (const [error, expected] of [
+		["provider said private secret", "executor_failed"],
+		["Voice execution deadline or cancellation", "executor_deadline"],
+		["Voice execution canceled", "executor_cancelled"],
+	]) {
 		expect(() => boundedVoiceToolResult({ result: undefined, error })).toThrow(
 			expected,
 		);

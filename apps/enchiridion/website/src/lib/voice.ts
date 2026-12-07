@@ -10,7 +10,8 @@ export const forwardVoiceRequest = (
 		path !== "/api/voice/recovery" &&
 		path !== "/api/voice/sessions" &&
 		!/^\/api\/voice\/sessions\/[A-Za-z0-9_-]{1,200}\/(end|day)$/.test(path)
-	) return Promise.resolve(new Response("Not found", { status: 404 }));
+	)
+		return Promise.resolve(new Response("Not found", { status: 404 }));
 	if (request.method !== "POST") {
 		return Promise.resolve(
 			new Response("Method not allowed", {

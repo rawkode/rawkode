@@ -21,10 +21,12 @@ test("voice proxy forwards POST status and rejects GET status", async () => {
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({ receipts: [] });
 	expect(
-		(await forwardVoiceRequest(
-			new Request(`${origin}/api/voice/status`),
-			binding,
-		)).status,
+		(
+			await forwardVoiceRequest(
+				new Request(`${origin}/api/voice/status`),
+				binding,
+			)
+		).status,
 	).toBe(405);
 	expect(calls).toBe(1);
 });
@@ -64,9 +66,12 @@ test("voice proxy preserves protocol authentication without forwarding ambient c
 				device: "iphone",
 				requestID: "request",
 			});
-			return Response.json({ error: "Voice is not configured" }, {
-				status: 503,
-			});
+			return Response.json(
+				{ error: "Voice is not configured" },
+				{
+					status: 503,
+				},
+			);
 		},
 	});
 	expect(calls).toBe(1);
@@ -87,9 +92,11 @@ test("voice proxy does not expose unrecognized worker routes or methods", async 
 		expect(response.status).toBe(404);
 	}
 	expect(
-		(await forwardVoiceRequest(
-			new Request(`${origin}/api/voice/sessions`),
-			binding,
-		)).status,
+		(
+			await forwardVoiceRequest(
+				new Request(`${origin}/api/voice/sessions`),
+				binding,
+			)
+		).status,
 	).toBe(405);
 });

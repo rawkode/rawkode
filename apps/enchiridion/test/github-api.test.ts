@@ -47,23 +47,28 @@ const fixture = (connections = [connection]) => {
 			return revoked
 				? Promise.reject(new Error("Grant revoked"))
 				: Promise.resolve({
-					accessToken: "secret-token",
-					tokenType: "Bearer",
-					expiresAt: null,
-					scopes: ["read:user"],
-				});
+						accessToken: "secret-token",
+						tokenType: "Bearer",
+						expiresAt: null,
+						scopes: ["read:user"],
+					});
 		},
 		[Symbol.dispose]: () => {},
 	};
-	const api: GitHubApi & GitHubActivityApi = createGitHubApi({
-		OAUTH: {
-			authorize: (credential) => {
-				assert.equal(credential, "github-service");
-				return Promise.resolve(oauth);
+	const api: GitHubApi & GitHubActivityApi = createGitHubApi(
+		{
+			OAUTH: {
+				authorize: (credential) => {
+					assert.equal(credential, "github-service");
+					return Promise.resolve(oauth);
+				},
+			},
+			OAUTH_SERVICE_CREDENTIAL: {
+				get: () => Promise.resolve("github-service"),
 			},
 		},
-		OAUTH_SERVICE_CREDENTIAL: { get: () => Promise.resolve("github-service") },
-	}, "alice");
+		"alice",
+	);
 	return {
 		api,
 		tokenCalls: () => tokenCalls,
@@ -75,25 +80,28 @@ const fixture = (connections = [connection]) => {
 };
 
 test("GitHub rejects other owners/providers and invalid repository paths before token access", async () => {
-	for (
-		const connections of [[], [{ ...connection, ownerId: "bob" }], [{
-			...connection,
-			providerId: "google",
-		}], [{ ...connection, status: "reconnect_required" as const }]]
-	) {
+	for (const connections of [
+		[],
+		[{ ...connection, ownerId: "bob" }],
+		[
+			{
+				...connection,
+				providerId: "google",
+			},
+		],
+		[{ ...connection, status: "reconnect_required" as const }],
+	]) {
 		const { api, tokenCalls } = fixture(connections);
 		await assert.rejects(api.getProfile(connection.id), /not authorized/);
 		assert.equal(tokenCalls(), 0);
 	}
 	const { api, tokenCalls } = fixture();
-	for (
-		const repository of [
-			"..",
-			"repo/../../user",
-			"repo?token=bad",
-			"repo%2fprivate",
-		]
-	) {
+	for (const repository of [
+		"..",
+		"repo/../../user",
+		"repo?token=bad",
+		"repo%2fprivate",
+	]) {
 		await assert.rejects(
 			api.listIssues(connection.id, { owner: "alice", repository }),
 			/valid GitHub repository/,
@@ -120,12 +128,18 @@ test("GitHub reads fixed API routes, protects credentials, and preserves bounded
 		}
 		assert.equal(url.searchParams.get("per_page"), "50");
 		return Promise.resolve(
-			Response.json([{ id: 1 }, {
-				id: 2,
-				pull_request: { url: "https://github.com" },
-			}], {
-				headers: { Link: '<https://attacker.example/steal>; rel="next"' },
-			}),
+			Response.json(
+				[
+					{ id: 1 },
+					{
+						id: 2,
+						pull_request: { url: "https://github.com" },
+					},
+				],
+				{
+					headers: { Link: '<https://attacker.example/steal>; rel="next"' },
+				},
+			),
 		);
 	};
 	try {
@@ -140,16 +154,21 @@ test("GitHub reads fixed API routes, protects credentials, and preserves bounded
 		});
 		assert.deepEqual(issues, { items: [{ id: 1 }], nextPage: 2 });
 		const activity = await api.listActivity(connection.id);
-		assert.deepEqual(activity.items, [{ id: 1 }, {
-			id: 2,
-			pull_request: { url: "https://github.com" },
-		}]);
+		assert.deepEqual(activity.items, [
+			{ id: 1 },
+			{
+				id: 2,
+				pull_request: { url: "https://github.com" },
+			},
+		]);
 		assert.equal(
-			(await api.listPullRequests(connection.id, {
-				owner: "alice",
-				repository: "project",
-				page: 2,
-			})).items.length,
+			(
+				await api.listPullRequests(connection.id, {
+					owner: "alice",
+					repository: "project",
+					page: 2,
+				})
+			).items.length,
 			2,
 		);
 		assert.deepEqual(paths, [
@@ -209,12 +228,14 @@ test("GitHub activity hydrates sparse titles and checks revocation after enrichm
 			}
 			if (path === "/users/alice/events") {
 				return Promise.resolve(
-					Response.json([{
-						id: "1",
-						type: "PullRequestEvent",
-						repo: { name: "alice/repo" },
-						payload: { number: 35, action: "opened" },
-					}]),
+					Response.json([
+						{
+							id: "1",
+							type: "PullRequestEvent",
+							repo: { name: "alice/repo" },
+							payload: { number: 35, action: "opened" },
+						},
+					]),
 				);
 			}
 			assert.equal(path, "/repos/alice/repo/pulls/35");
@@ -233,8 +254,10 @@ test("GitHub activity hydrates sparse titles and checks revocation after enrichm
 			} else {
 				const page = await api.listActivity(connection.id);
 				assert.equal(
-					((page.items[0].payload as Record<string, unknown>)
-						.pull_request as Record<string, unknown>).title,
+					(
+						(page.items[0].payload as Record<string, unknown>)
+							.pull_request as Record<string, unknown>
+					).title,
 					"A meaningful pull request",
 				);
 			}

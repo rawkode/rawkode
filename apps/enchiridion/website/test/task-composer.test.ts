@@ -113,19 +113,23 @@ test("daily-note task request persists canonical task exposed by list API and ca
 			"access:alice",
 		);
 		assert.equal(
-			(await list.json() as { tasks: { id: string }[] }).tasks[0].id,
+			((await list.json()) as { tasks: { id: string }[] }).tasks[0].id,
 			created.id,
 		);
 		assert.equal(store.getTask(created.id)?.dueDate, "2026-09-14");
 		const note = parseNote({
 			type: "doc",
-			content: [{
-				type: "paragraph",
-				content: [{
-					type: "entity",
-					attrs: { entity: taskReference(created) },
-				}],
-			}],
+			content: [
+				{
+					type: "paragraph",
+					content: [
+						{
+							type: "entity",
+							attrs: { entity: taskReference(created) },
+						},
+					],
+				},
+			],
 		});
 		assert.ok(JSON.stringify(note).includes(created.id));
 	} finally {

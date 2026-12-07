@@ -14,6 +14,6 @@ export const durableVoiceStorage = (
 			action({
 				get: <T>(key: string) => transaction.get<T>(key),
 				put: (key: string, value: unknown) => transaction.put(key, value),
-			})
+			}),
 		),
 });

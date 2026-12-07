@@ -4,10 +4,10 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 export const randomSecret = (): string => {
-	return toBase64(crypto.getRandomValues(new Uint8Array(32))).replaceAll(
-		"+",
-		"-",
-	).replaceAll("/", "_").replaceAll("=", "");
+	return toBase64(crypto.getRandomValues(new Uint8Array(32)))
+		.replaceAll("+", "-")
+		.replaceAll("/", "_")
+		.replaceAll("=", "");
 };
 
 export const sha256 = async (value: string): Promise<string> => {
@@ -33,17 +33,25 @@ const readKeyring = async (env: Pick<OAuthEnv, "TOKEN_KEYRING">) => {
 	}
 	const { active, keys } = value as { active?: unknown; keys?: unknown };
 	if (
-		typeof active !== "string" || !/^[a-zA-Z0-9_-]{1,40}$/.test(active) ||
-		!keys || typeof keys !== "object" || Array.isArray(keys) ||
+		typeof active !== "string" ||
+		!/^[a-zA-Z0-9_-]{1,40}$/.test(active) ||
+		!keys ||
+		typeof keys !== "object" ||
+		Array.isArray(keys) ||
 		!Object.hasOwn(keys, active)
-	) throw new Error("Invalid token keyring.");
+	)
+		throw new Error("Invalid token keyring.");
 	const entries = Object.entries(keys);
 	if (
-		entries.some(([id, key]) =>
-			!/^[a-zA-Z0-9_-]{1,40}$/.test(id) || typeof key !== "string" ||
-			!/^[A-Za-z0-9+/]{43}=$/.test(key) || fromBase64(key).byteLength !== 32
+		entries.some(
+			([id, key]) =>
+				!/^[a-zA-Z0-9_-]{1,40}$/.test(id) ||
+				typeof key !== "string" ||
+				!/^[A-Za-z0-9+/]{43}=$/.test(key) ||
+				fromBase64(key).byteLength !== 32,
 		)
-	) throw new Error("Invalid token encryption key.");
+	)
+		throw new Error("Invalid token encryption key.");
 	return { active, keys: keys as Record<string, string> };
 };
 
@@ -68,8 +76,12 @@ export const createTokenVault = (env: Pick<OAuthEnv, "TOKEN_KEYRING">) => {
 			await importKey(keys, active),
 			encoder.encode(value),
 		);
-		return ["v1", active, toBase64(iv), toBase64(new Uint8Array(encrypted))]
-			.join(".");
+		return [
+			"v1",
+			active,
+			toBase64(iv),
+			toBase64(new Uint8Array(encrypted)),
+		].join(".");
 	};
 
 	const decrypt = async (value: string, context: string): Promise<string> => {

@@ -41,7 +41,8 @@ const noteWithEntities = (...entities: unknown[]) => ({
 });
 
 test("capture feed only discovers captures in the owning store", () => {
-	const alice = fixture(), bob = fixture();
+	const alice = fixture(),
+		bob = fixture();
 	try {
 		alice.documents.save(
 			"capture:00000000-0000-4000-8000-000000000001",
@@ -49,13 +50,18 @@ test("capture feed only discovers captures in the owning store", () => {
 			null,
 		);
 		alice.documents.save("daily:2026-09-12", note("Daily note"), null);
-		assert.deepEqual(alice.documents.list("capture:").map(({ id }) => id), [
-			"capture:00000000-0000-4000-8000-000000000001",
-		]);
+		assert.deepEqual(
+			alice.documents.list("capture:").map(({ id }) => id),
+			["capture:00000000-0000-4000-8000-000000000001"],
+		);
 		assert.deepEqual(bob.documents.list("capture:"), []);
-		for (
-			const prefix of ["", "capture", "capture:%", "capture:alice:", "daily:"]
-		) {
+		for (const prefix of [
+			"",
+			"capture",
+			"capture:%",
+			"capture:alice:",
+			"daily:",
+		]) {
 			assert.throws(
 				() => alice.documents.list(prefix),
 				/Invalid document prefix/,
@@ -184,13 +190,15 @@ test("canonical entity backlinks are deduplicated and replaced with the document
 			).ok,
 			true,
 		);
-		assert.deepEqual(documents.backlinks(first), [{
-			id: "today",
-			entityId: first,
-			revision: 1,
-			createdAt: documents.get("today")!.createdAt,
-			updatedAt: documents.get("today")!.updatedAt,
-		}]);
+		assert.deepEqual(documents.backlinks(first), [
+			{
+				id: "today",
+				entityId: first,
+				revision: 1,
+				createdAt: documents.get("today")!.createdAt,
+				updatedAt: documents.get("today")!.updatedAt,
+			},
+		]);
 		assert.equal(documents.backlinks([first, second]).length, 1);
 		assert.equal(
 			documents.save("today", noteWithEntities(entity(second)), 1).ok,
@@ -224,7 +232,8 @@ test("legacy provider references remain portable but are not canonical backlinks
 		);
 		assert.equal(
 			Number(
-				database.prepare("SELECT count(*) AS count FROM document_entity_refs")
+				database
+					.prepare("SELECT count(*) AS count FROM document_entity_refs")
 					.get()?.count,
 			),
 			0,
@@ -292,10 +301,10 @@ test("owner stores isolate same document ID and reject invalid writes", () => {
 		first.documents.save("today", note("Private"), null);
 		assert.equal(second.documents.get("today"), null);
 		assert.throws(() =>
-			second.documents.save("today", { type: "html", content: "unsafe" }, null)
+			second.documents.save("today", { type: "html", content: "unsafe" }, null),
 		);
 		assert.throws(() =>
-			second.documents.save("today", note("Invalid revision"), 0)
+			second.documents.save("today", note("Invalid revision"), 0),
 		);
 		assert.throws(() => second.documents.get("../other"));
 		assert.equal(second.documents.get("today"), null);

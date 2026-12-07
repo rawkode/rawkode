@@ -34,24 +34,28 @@ const envelope = (date = "2026-03-29", timeZone = "Europe/London") => ({
 				...dayBounds(date, timeZone),
 				googleEventsPartial: false,
 				githubActivityPartial: true,
-				googleEvents: [{
-					id: "event",
-					connectionId: "google-connection",
-					calendarId: "calendar",
-					summary: "All day planning",
-					start: date,
-					end: "2026-03-30",
-					htmlLink: "https://calendar.google.com/event",
-					internalCredential: "secret",
-				}],
-				githubActivity: [{
-					id: "activity",
-					connectionId: "github-connection",
-					title: "Fix editor",
-					action: "opened",
-					url: "https://github.com/owner/repo/pull/1",
-					internalCredential: "secret",
-				}],
+				googleEvents: [
+					{
+						id: "event",
+						connectionId: "google-connection",
+						calendarId: "calendar",
+						summary: "All day planning",
+						start: date,
+						end: "2026-03-30",
+						htmlLink: "https://calendar.google.com/event",
+						internalCredential: "secret",
+					},
+				],
+				githubActivity: [
+					{
+						id: "activity",
+						connectionId: "github-connection",
+						title: "Fix editor",
+						action: "opened",
+						url: "https://github.com/owner/repo/pull/1",
+						internalCredential: "secret",
+					},
+				],
 			},
 		},
 	},
@@ -84,28 +88,33 @@ test("IANA civil day boundaries cover DST short/long days and reject nonexistent
 });
 test("real GraphQL adapter fixes origin/assertion, preserves all-day and section uncertainty", async () => {
 	let calls = 0;
-	const reader = await createApiDayReader(request(), config, {
-		fetch: async (outgoing) => {
-			calls++;
-			assert.equal(outgoing.url, "https://notes.example/api/graphql");
-			assert.equal(
-				outgoing.headers.get("Cf-Access-Jwt-Assertion"),
-				"verified-assertion-fixture",
-			);
-			assert.equal(outgoing.headers.get("Origin"), config.WEBSITE_ORIGIN);
-			assert.equal(outgoing.redirect, "manual");
-			const body = await outgoing.json() as Record<string, unknown>;
-			assert.ok(
-				Object.values(dayBriefingQueries).includes(body.query as string),
-			);
-			assert.deepEqual(body.variables, {
-				date: "2026-03-29",
-				from: "2026-03-29T00:00:00Z",
-				to: "2026-03-29T23:00:00Z",
-			});
-			return Response.json(envelope());
+	const reader = await createApiDayReader(
+		request(),
+		config,
+		{
+			fetch: async (outgoing) => {
+				calls++;
+				assert.equal(outgoing.url, "https://notes.example/api/graphql");
+				assert.equal(
+					outgoing.headers.get("Cf-Access-Jwt-Assertion"),
+					"verified-assertion-fixture",
+				);
+				assert.equal(outgoing.headers.get("Origin"), config.WEBSITE_ORIGIN);
+				assert.equal(outgoing.redirect, "manual");
+				const body = (await outgoing.json()) as Record<string, unknown>;
+				assert.ok(
+					Object.values(dayBriefingQueries).includes(body.query as string),
+				);
+				assert.deepEqual(body.variables, {
+					date: "2026-03-29",
+					from: "2026-03-29T00:00:00Z",
+					to: "2026-03-29T23:00:00Z",
+				});
+				return Response.json(envelope());
+			},
 		},
-	}, options);
+		options,
+	);
 	const capability = createDayCapabilities(identity.ownerId, "grant", {
 		readDay: reader,
 		currentGrant: () =>
@@ -169,11 +178,12 @@ test("day reader denies unauthenticated factory, foreign owner and foreign Graph
 	);
 });
 test("GraphQL errors and missing completion metadata cannot appear as an empty complete day", async () => {
-	for (
-		const body of [{
+	for (const body of [
+		{
 			...envelope(),
 			errors: [{ message: "private provider error" }],
-		}, {
+		},
+		{
 			data: {
 				me: {
 					id: identity.ownerId,
@@ -185,15 +195,24 @@ test("GraphQL errors and missing completion metadata cannot appear as an empty c
 					},
 				},
 			},
-		}]
-	) {
-		const reader = await createApiDayReader(request(), config, {
-			fetch: () => Promise.resolve(Response.json(body)),
-		}, options);
-		const result = await reader(identity.ownerId, {
-			date: "2026-03-29",
-			timeZone: "Europe/London",
-		}, new AbortController().signal);
+		},
+	]) {
+		const reader = await createApiDayReader(
+			request(),
+			config,
+			{
+				fetch: () => Promise.resolve(Response.json(body)),
+			},
+			options,
+		);
+		const result = await reader(
+			identity.ownerId,
+			{
+				date: "2026-03-29",
+				timeZone: "Europe/London",
+			},
+			new AbortController().signal,
+		);
 		assert.equal(result.partial, true);
 		assert.equal(result.sections?.calendar.status, "unavailable");
 		assert.equal(result.sections?.github.status, "unavailable");
@@ -203,18 +222,23 @@ test("GraphQL errors and missing completion metadata cannot appear as an empty c
 const input = { date: "2026-03-29", timeZone: "Europe/London" };
 test("fast calendar survives never-resolving GitHub within the source budget", async () => {
 	let aborted = false;
-	const reader = await createApiDayReader(request(), config, {
-		fetch: async (outgoing) => {
-			const { query } = await outgoing.json() as { query: string };
-			if (query === dayBriefingQueries.calendar) {
-				return Response.json(envelope());
-			}
-			outgoing.signal.addEventListener("abort", () => {
-				aborted = true;
-			});
-			return new Promise(() => {});
+	const reader = await createApiDayReader(
+		request(),
+		config,
+		{
+			fetch: async (outgoing) => {
+				const { query } = (await outgoing.json()) as { query: string };
+				if (query === dayBriefingQueries.calendar) {
+					return Response.json(envelope());
+				}
+				outgoing.signal.addEventListener("abort", () => {
+					aborted = true;
+				});
+				return new Promise(() => {});
+			},
 		},
-	}, { ...options, sourceTimeoutMs: 20, timeoutMs: 500 });
+		{ ...options, sourceTimeoutMs: 20, timeoutMs: 500 },
+	);
 	const start = Date.now();
 	const result = await reader(
 		identity.ownerId,
@@ -233,20 +257,25 @@ test("fast calendar survives never-resolving GitHub within the source budget", a
 });
 test("foreign owner or revoked access rejects even after another source succeeds", async () => {
 	for (const failure of ["owner", "permission"]) {
-		const reader = await createApiDayReader(request(), config, {
-			fetch: async (outgoing) => {
-				const { query } = await outgoing.json() as { query: string };
-				if (query === dayBriefingQueries.calendar) {
-					return Response.json(envelope());
-				}
-				if (failure === "permission") {
-					return new Response(null, { status: 403 });
-				}
-				const value = envelope();
-				value.data.me.id = "access:bob";
-				return Response.json(value);
+		const reader = await createApiDayReader(
+			request(),
+			config,
+			{
+				fetch: async (outgoing) => {
+					const { query } = (await outgoing.json()) as { query: string };
+					if (query === dayBriefingQueries.calendar) {
+						return Response.json(envelope());
+					}
+					if (failure === "permission") {
+						return new Response(null, { status: 403 });
+					}
+					const value = envelope();
+					value.data.me.id = "access:bob";
+					return Response.json(value);
+				},
 			},
-		}, options);
+			options,
+		);
 		await assert.rejects(
 			reader(identity.ownerId, input, new AbortController().signal),
 			/owner mismatch|permission changed/,
@@ -256,14 +285,19 @@ test("foreign owner or revoked access rejects even after another source succeeds
 test("caller cancellation aborts both requests and rejects the entire briefing", async () => {
 	let aborted = 0;
 	const controller = new AbortController();
-	const reader = await createApiDayReader(request(), config, {
-		fetch: (outgoing) => {
-			outgoing.signal.addEventListener("abort", () => {
-				aborted++;
-			});
-			return new Promise(() => {});
+	const reader = await createApiDayReader(
+		request(),
+		config,
+		{
+			fetch: (outgoing) => {
+				outgoing.signal.addEventListener("abort", () => {
+					aborted++;
+				});
+				return new Promise(() => {});
+			},
 		},
-	}, options);
+		options,
+	);
 	const pending = reader(identity.ownerId, input, controller.signal);
 	controller.abort();
 	await assert.rejects(pending, /cancelled/);
@@ -271,17 +305,22 @@ test("caller cancellation aborts both requests and rejects the entire briefing",
 });
 test("oversized bodies and wrong source date retain uncertainty without exposing rows", async () => {
 	for (const kind of ["oversized", "date"]) {
-		const reader = await createApiDayReader(request(), config, {
-			fetch: () => {
-				const value = envelope();
-				value.data.me.today.date = "2026-03-28";
-				return Promise.resolve(
-					kind === "oversized"
-						? new Response("x".repeat(270_000))
-						: Response.json(value),
-				);
+		const reader = await createApiDayReader(
+			request(),
+			config,
+			{
+				fetch: () => {
+					const value = envelope();
+					value.data.me.today.date = "2026-03-28";
+					return Promise.resolve(
+						kind === "oversized"
+							? new Response("x".repeat(270_000))
+							: Response.json(value),
+					);
+				},
 			},
-		}, options);
+			options,
+		);
 		const result = await reader(
 			identity.ownerId,
 			input,
@@ -299,9 +338,14 @@ test("successful empty sources produce a complete day with observed sections", a
 	value.data.me.today.googleEvents = [];
 	value.data.me.today.githubActivity = [];
 	value.data.me.today.githubActivityPartial = false;
-	const reader = await createApiDayReader(request(), config, {
-		fetch: () => Promise.resolve(Response.json(value)),
-	}, options);
+	const reader = await createApiDayReader(
+		request(),
+		config,
+		{
+			fetch: () => Promise.resolve(Response.json(value)),
+		},
+		options,
+	);
 	const result = await reader(
 		identity.ownerId,
 		input,

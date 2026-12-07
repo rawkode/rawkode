@@ -47,20 +47,19 @@ test("website mutation boundary requires a same-origin POST", () => {
 			origin,
 		),
 	).toBe(true);
-	for (
-		const request of [
-			new Request(origin),
-			new Request(origin, { method: "POST" }),
-			new Request(origin, {
-				method: "POST",
-				headers: { Origin: "https://other.example" },
-			}),
-			new Request(origin, {
-				method: "POST",
-				headers: { Origin: origin, "Sec-Fetch-Site": "cross-site" },
-			}),
-		]
-	) expect(sameOriginPost(request, origin)).toBe(false);
+	for (const request of [
+		new Request(origin),
+		new Request(origin, { method: "POST" }),
+		new Request(origin, {
+			method: "POST",
+			headers: { Origin: "https://other.example" },
+		}),
+		new Request(origin, {
+			method: "POST",
+			headers: { Origin: origin, "Sec-Fetch-Site": "cross-site" },
+		}),
+	])
+		expect(sameOriginPost(request, origin)).toBe(false);
 });
 
 test("forms reject duplicate identity fields and oversized chunked bodies", async () => {
@@ -68,7 +67,7 @@ test("forms reject duplicate identity fields and oversized chunked bodies", asyn
 		requiredField(
 			new URLSearchParams("connectionId=a&connectionId=b"),
 			"connectionId",
-		)
+		),
 	).toThrow();
 	const request = new Request(origin, {
 		method: "POST",

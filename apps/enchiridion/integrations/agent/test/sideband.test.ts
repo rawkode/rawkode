@@ -9,7 +9,8 @@ import {
 const fixture = () => {
 	const listeners = new Map<string, Set<(event: { data?: unknown }) => void>>();
 	const sent: Record<string, unknown>[] = [];
-	let accepted = false, disconnected = false;
+	let accepted = false,
+		disconnected = false;
 	const socket: LiveControlSocket = {
 		accept: () => {
 			accepted = true;
@@ -78,12 +79,14 @@ const delegate = (f: ReturnType<typeof fixture>, id = "item_opaque") =>
 test("sideband attaches before return, orders transcripts, executes one owner and correlates results", async () => {
 	const f = fixture();
 	const requests: VoiceDelegationRequest[] = [];
-	const control = await attachLiveSideband(base(f, {
-		execute: (request) => {
-			requests.push(request);
-			return Promise.resolve("Verified calendar result.");
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			execute: (request) => {
+				requests.push(request);
+				return Promise.resolve("Verified calendar result.");
+			},
+		}),
+	);
 	assert.equal(f.accepted(), true);
 	f.emit({ type: "session.input_audio.append", audio: "SECRET_RAW_AUDIO" });
 	f.emit({
@@ -117,10 +120,10 @@ test("sideband attaches before return, orders transcripts, executes one owner an
 	delegate(f);
 	await tick();
 	assert.equal(requests.length, 1);
-	assert.deepEqual(requests[0].transcript.map((row) => row.text), [
-		"What's ",
-		"next?",
-	]);
+	assert.deepEqual(
+		requests[0].transcript.map((row) => row.text),
+		["What's ", "next?"],
+	);
 	assert.equal(f.sent[1].type, "session.commentary.append");
 	assert.equal(f.sent[1].delegation_id, "item_opaque");
 	assert.equal(JSON.stringify(requests).includes("SECRET_RAW_AUDIO"), false);
@@ -131,13 +134,15 @@ test("sideband attaches before return, orders transcripts, executes one owner an
 test("sideband close preserves transport until provider finalization and saves exact receipt", async () => {
 	const f = fixture();
 	let saved = 0;
-	const control = await attachLiveSideband(base(f, {
-		onClosed: (result) => {
-			saved++;
-			assert.equal(result.seconds, 12);
-			return Promise.resolve();
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			onClosed: (result) => {
+				saved++;
+				assert.equal(result.seconds, 12);
+				return Promise.resolve();
+			},
+		}),
+	);
 	const pending = control.close();
 	assert.equal(f.disconnected(), false);
 	assert.equal(f.sent[1].type, "session.close");
@@ -150,12 +155,14 @@ test("socket loss and close timeout never manufacture a provider receipt", async
 	for (const lose of [true, false]) {
 		const f = fixture();
 		let saved = 0;
-		const control = await attachLiveSideband(base(f, {
-			onClosed: () => {
-				saved++;
-				return Promise.resolve();
-			},
-		}));
+		const control = await attachLiveSideband(
+			base(f, {
+				onClosed: () => {
+					saved++;
+					return Promise.resolve();
+				},
+			}),
+		);
 		if (lose) f.lost();
 		else void control.close();
 		assert.equal((await control.finished).finalized, false);
@@ -180,10 +187,10 @@ test("revocation while work runs closes and suppresses the late result", async (
 	authorized = false;
 	complete("private late result");
 	await tick();
-	assert.deepEqual(f.sent.map((event) => event.type), [
-		"session.instructions.append",
-		"session.close",
-	]);
+	assert.deepEqual(
+		f.sent.map((event) => event.type),
+		["session.instructions.append", "session.close"],
+	);
 	f.finish();
 	await control.finished;
 });
@@ -203,10 +210,10 @@ test("closing cancels work and suppresses late completion even if executor ignor
 	void control.close();
 	complete("late result");
 	await tick();
-	assert.deepEqual(f.sent.map((event) => event.type), [
-		"session.instructions.append",
-		"session.close",
-	]);
+	assert.deepEqual(
+		f.sent.map((event) => event.type),
+		["session.instructions.append", "session.close"],
+	);
 	f.finish();
 	await control.finished;
 });
@@ -235,10 +242,12 @@ test("oversized or failed results are redacted and wrong-session close cannot re
 test("work and attach deadlines terminate adapters that ignore cancellation", async () => {
 	const f = fixture();
 	await assert.rejects(
-		attachLiveSideband(base(f, {
-			connect: () => new Promise(() => {}),
-			limits: { attachMs: 5 },
-		})),
+		attachLiveSideband(
+			base(f, {
+				connect: () => new Promise(() => {}),
+				limits: { attachMs: 5 },
+			}),
+		),
 	);
 	const control = await attachLiveSideband(
 		base(f, { execute: () => new Promise(() => {}) }),
@@ -259,20 +268,22 @@ test("an unconfirmed write is not retried and late completion cannot replace its
 		let complete!: (value: string) => void;
 		let executionSignal: AbortSignal | undefined;
 		const diagnostics: { stage: string }[] = [];
-		const control = await attachLiveSideband(base(f, {
-			limits: { workMs: 5, closeMs: 10 },
-			diagnostic: (event) => diagnostics.push(event),
-			execute: ({ signal }) => {
-				writes++;
-				executionSignal = signal;
-				// Persistence happened before the response failed or its deadline expired.
-				return failure === "rejection"
-					? Promise.reject(new Error("private persisted value"))
-					: new Promise((resolve) => {
-						complete = resolve;
-					});
-			},
-		}));
+		const control = await attachLiveSideband(
+			base(f, {
+				limits: { workMs: 5, closeMs: 10 },
+				diagnostic: (event) => diagnostics.push(event),
+				execute: ({ signal }) => {
+					writes++;
+					executionSignal = signal;
+					// Persistence happened before the response failed or its deadline expired.
+					return failure === "rejection"
+						? Promise.reject(new Error("private persisted value"))
+						: new Promise((resolve) => {
+								complete = resolve;
+							});
+				},
+			}),
+		);
 		delegate(f);
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		const results = () =>
@@ -309,20 +320,22 @@ test("production default allows voice work beyond the previous twelve-second cut
 	const result = new Promise<void>((resolve) => {
 		resultSent = resolve;
 	});
-	const control = await attachLiveSideband(base(f, {
-		limits: { closeMs: 10 },
-		diagnostic: (event) => {
-			if (event.stage === "commentary_sent") resultSent();
-		},
-		execute: async ({ signal }) => {
-			executionSignal = signal;
-			await new Promise((resolve) => {
-				workTimer = setTimeout(resolve, 13_000);
-			});
-			completed = true;
-			return "Verified the saved change.";
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			limits: { closeMs: 10 },
+			diagnostic: (event) => {
+				if (event.stage === "commentary_sent") resultSent();
+			},
+			execute: async ({ signal }) => {
+				executionSignal = signal;
+				await new Promise((resolve) => {
+					workTimer = setTimeout(resolve, 13_000);
+				});
+				completed = true;
+				return "Verified the saved change.";
+			},
+		}),
+	);
 	try {
 		delegate(f);
 		await result;
@@ -343,13 +356,15 @@ test("failed initial authorization never connects", async () => {
 	const f = fixture();
 	let connects = 0;
 	await assert.rejects(
-		attachLiveSideband(base(f, {
-			authorize: () => Promise.resolve(false),
-			connect: () => {
-				connects++;
-				return Promise.resolve(f.socket);
-			},
-		})),
+		attachLiveSideband(
+			base(f, {
+				authorize: () => Promise.resolve(false),
+				connect: () => {
+					connects++;
+					return Promise.resolve(f.socket);
+				},
+			}),
+		),
 	);
 	assert.equal(connects, 0);
 });
@@ -357,13 +372,15 @@ test("failed initial authorization never connects", async () => {
 test("successful WebSocket upgrade keeps its fetch signal alive until socket cleanup", async () => {
 	const f = fixture();
 	let connectedSignal: AbortSignal | undefined;
-	const controller = await attachLiveSideband(base(f, {
-		connect: (_id, _key, signal) => {
-			connectedSignal = signal;
-			signal.addEventListener("abort", () => f.socket.close());
-			return Promise.resolve(f.socket);
-		},
-	}));
+	const controller = await attachLiveSideband(
+		base(f, {
+			connect: (_id, _key, signal) => {
+				connectedSignal = signal;
+				signal.addEventListener("abort", () => f.socket.close());
+				return Promise.resolve(f.socket);
+			},
+		}),
+	);
 	assert.ok(connectedSignal);
 	assert.equal(connectedSignal.aborted, false);
 	assert.equal(f.disconnected(), false);
@@ -375,16 +392,21 @@ test("successful WebSocket upgrade keeps its fetch signal alive until socket cle
 test("voice delegation preserves typed history before new speech with untrusted speaker roles", async () => {
 	const f = fixture();
 	const requests: VoiceDelegationRequest[] = [];
-	const control = await attachLiveSideband(base(f, {
-		history: [{ role: "user", content: "Create task Ship" }, {
-			role: "assistant",
-			content: "Due tomorrow?",
-		}],
-		execute: (request) => {
-			requests.push(request);
-			return Promise.resolve("Created.");
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			history: [
+				{ role: "user", content: "Create task Ship" },
+				{
+					role: "assistant",
+					content: "Due tomorrow?",
+				},
+			],
+			execute: (request) => {
+				requests.push(request);
+				return Promise.resolve("Created.");
+			},
+		}),
+	);
 	f.emit({
 		type: "session.input_transcript.delta",
 		event_id: "new-speech",
@@ -396,10 +418,11 @@ test("voice delegation preserves typed history before new speech with untrusted 
 	await tick();
 	assert.deepEqual(
 		requests[0].transcript.map((row) => [row.speaker, row.text]),
-		[["user", "Create task Ship"], ["assistant", "Due tomorrow?"], [
-			"user",
-			"Yes",
-		]],
+		[
+			["user", "Create task Ship"],
+			["assistant", "Due tomorrow?"],
+			["user", "Yes"],
+		],
 	);
 	f.finish();
 	await control.finished;
@@ -456,18 +479,21 @@ test("sideband diagnostics distinguish ignored delegation and timed out work", a
 	delegate(f);
 	await new Promise((resolve) => setTimeout(resolve, 15));
 	assert.ok(
-		events.some((row) =>
-			row.stage === "delegation_ignored" && row.code === "invalid_delegation"
+		events.some(
+			(row) =>
+				row.stage === "delegation_ignored" && row.code === "invalid_delegation",
 		),
 	);
 	assert.ok(
-		events.some((row) =>
-			row.stage === "execution_failed" && row.code === "deadline_or_cancelled"
+		events.some(
+			(row) =>
+				row.stage === "execution_failed" &&
+				row.code === "deadline_or_cancelled",
 		),
 	);
 	assert.ok(
-		events.some((row) =>
-			row.stage === "commentary_sent" && row.code === "fallback"
+		events.some(
+			(row) => row.stage === "commentary_sent" && row.code === "fallback",
 		),
 	);
 	f.finish();
@@ -510,10 +536,12 @@ test("sideband correlates commentary acknowledgement and allowlists provider rej
 		},
 	});
 	assert.ok(
-		events.some((row) =>
-			row.stage === "commentary_rejected" &&
-			row.providerCode === "invalid_delegation_id" &&
-			row.providerParam === "delegation_id" && row.correlated
+		events.some(
+			(row) =>
+				row.stage === "commentary_rejected" &&
+				row.providerCode === "invalid_delegation_id" &&
+				row.providerParam === "delegation_id" &&
+				row.correlated,
 		),
 	);
 	f.emit({
@@ -527,9 +555,11 @@ test("sideband correlates commentary acknowledgement and allowlists provider rej
 		},
 	});
 	assert.ok(
-		events.some((row) =>
-			row.stage === "provider_error" && row.providerCode === "other" &&
-			!row.correlated
+		events.some(
+			(row) =>
+				row.stage === "provider_error" &&
+				row.providerCode === "other" &&
+				!row.correlated,
 		),
 	);
 	assert.ok(!JSON.stringify(events).includes("private"));
@@ -562,12 +592,16 @@ test("routine reflected audio and unrelated events do not emit diagnostics", asy
 });
 
 test("sideband sends one English greeting for new and resumed sessions without graph work", async () => {
-	for (
-		const history of [[], [{
-			role: "user" as const,
-			content: "Private earlier question",
-		}, { role: "assistant" as const, content: "Private earlier answer" }]]
-	) {
+	for (const history of [
+		[],
+		[
+			{
+				role: "user" as const,
+				content: "Private earlier question",
+			},
+			{ role: "assistant" as const, content: "Private earlier answer" },
+		],
+	]) {
 		const f = fixture();
 		let executions = 0;
 		const diagnostics: unknown[] = [];
@@ -606,8 +640,8 @@ test("sideband sends one English greeting for new and resumed sessions without g
 		assert.equal(f.sent.length, 1);
 		assert.equal(executions, 0);
 		assert.equal(
-			diagnostics.filter((event) =>
-				(event as { stage: string }).stage === "greeting_accepted"
+			diagnostics.filter(
+				(event) => (event as { stage: string }).stage === "greeting_accepted",
 			).length,
 			1,
 		);

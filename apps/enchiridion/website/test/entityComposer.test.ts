@@ -45,14 +45,17 @@ test("canonical references preserve selected text and distinguish hash links fro
 		label: "Alice Example",
 	};
 	assert.deepEqual(
-		canonicalEntityReference({
-			trigger: "#",
-			mode: "selection",
-			from: 1,
-			to: 6,
-			query: "Alice",
-			displayText: "ALICE",
-		}, entity),
+		canonicalEntityReference(
+			{
+				trigger: "#",
+				mode: "selection",
+				from: 1,
+				to: 6,
+				query: "Alice",
+				displayText: "ALICE",
+			},
+			entity,
+		),
 		{
 			version: 1,
 			entityId: entity.id,
@@ -62,14 +65,17 @@ test("canonical references preserve selected text and distinguish hash links fro
 		},
 	);
 	assert.equal(
-		canonicalEntityReference({
-			trigger: "@",
-			mode: "typed",
-			from: 1,
-			to: 4,
-			query: "Ali",
-			displayText: "Ali",
-		}, entity).presentation,
+		canonicalEntityReference(
+			{
+				trigger: "@",
+				mode: "typed",
+				from: 1,
+				to: 4,
+				query: "Ali",
+				displayText: "Ali",
+			},
+			entity,
+		).presentation,
 		"mention",
 	);
 });
@@ -77,11 +83,7 @@ const paragraph = (content: unknown[] = []) => ({
 	type: "paragraph",
 	...(content.length ? { content } : {}),
 });
-const state = (
-	content: unknown[],
-	from: number,
-	to = from,
-): EditorState => {
+const state = (content: unknown[], from: number, to = from): EditorState => {
 	const doc = schema.nodeFromJSON({ type: "doc", content });
 	return EditorState.create({
 		schema,
@@ -128,12 +130,16 @@ test("selection composer rejects cross-block, whitespace, code, links, and entit
 	assert.equal(
 		selectedEntityMatch(
 			state(
-				[paragraph([
-					text("linked", [{
-						type: "link",
-						attrs: { href: "https://example.com" },
-					}]),
-				])],
+				[
+					paragraph([
+						text("linked", [
+							{
+								type: "link",
+								attrs: { href: "https://example.com" },
+							},
+						]),
+					]),
+				],
 				1,
 				7,
 			),
@@ -143,18 +149,22 @@ test("selection composer rejects cross-block, whitespace, code, links, and entit
 	assert.equal(
 		selectedEntityMatch(
 			state(
-				[paragraph([{
-					type: "entity",
-					attrs: {
-						entity: {
-							version: 1,
-							entityId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-							fallbackLabel: "Alice",
-							displayText: "Alice",
-							presentation: "link",
+				[
+					paragraph([
+						{
+							type: "entity",
+							attrs: {
+								entity: {
+									version: 1,
+									entityId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+									fallbackLabel: "Alice",
+									displayText: "Alice",
+									presentation: "link",
+								},
+							},
 						},
-					},
-				}])],
+					]),
+				],
 				1,
 				2,
 			),
@@ -175,23 +185,18 @@ test("typed entity tokens honor boundaries and Markdown heading precedence", () 
 			displayText: "Alice Example",
 		},
 	);
-	assert.deepEqual(
-		typedEntityMatch(state([paragraph([text("@Ada")])], 5)),
-		{
-			trigger: "@",
-			mode: "typed",
-			from: 1,
-			to: 5,
-			query: "Ada",
-			displayText: "Ada",
-		},
-	);
+	assert.deepEqual(typedEntityMatch(state([paragraph([text("@Ada")])], 5)), {
+		trigger: "@",
+		mode: "typed",
+		from: 1,
+		to: 5,
+		query: "Ada",
+		displayText: "Ada",
+	});
 	assert.equal(typedEntityMatch(state([paragraph([text("C#")])], 3)), null);
 	assert.equal(typedEntityMatch(state([paragraph([text("# ")])], 3)), null);
 	assert.equal(
-		typedEntityMatch(
-			state([paragraph([text("#Ada", [{ type: "code" }])])], 5),
-		),
+		typedEntityMatch(state([paragraph([text("#Ada", [{ type: "code" }])])], 5)),
 		null,
 	);
 });

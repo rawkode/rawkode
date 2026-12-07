@@ -14,18 +14,16 @@ export const workerSource = {
 };
 
 export const serviceCredential = (store: Cloudflare.SecretsStore.Store) =>
-	Effect.flatMap(
-		Alchemy.Stage,
-		(stage) =>
-			Effect.flatMap(
-				Alchemy.Random("google-service-credential-material", { bytes: 32 }),
-				(material) =>
-					Cloudflare.SecretsStore.Secret("google-service-credential", {
-						store,
-						name: `e2-${stage}-integrations-google-credential`,
-						value: material.text,
-					}),
-			),
+	Effect.flatMap(Alchemy.Stage, (stage) =>
+		Effect.flatMap(
+			Alchemy.Random("google-service-credential-material", { bytes: 32 }),
+			(material) =>
+				Cloudflare.SecretsStore.Secret("google-service-credential", {
+					store,
+					name: `e2-${stage}-integrations-google-credential`,
+					value: material.text,
+				}),
+		),
 	);
 
 export default (
@@ -33,29 +31,24 @@ export default (
 	credential: Cloudflare.SecretsStore.Secret,
 	entities: Cloudflare.Worker,
 ) =>
-	Effect.flatMap(
-		Alchemy.Stage,
-		(stage) =>
-			Cloudflare.Worker("integrations-google", {
-				name: workerName("integrations-google", stage),
-				...workerSource,
-				workersDev: false,
-				env: {
-					GOOGLE_ACCOUNTS: Cloudflare.DurableObject("GoogleAccount", {
-						className: "GoogleAccount",
-					}),
-					OAUTH: Cloudflare.WorkerEntrypoint(oauth, "OAuthIntegrations"),
-					OAUTH_SERVICE_CREDENTIAL: credential,
-					ENTITIES_ADMIN: Cloudflare.WorkerEntrypoint(
-						entities,
-						"EntitiesAdmin",
-					),
-					LOCAL_PROVIDER_ORIGIN: optional("LOCAL_PROVIDER_ORIGIN"),
-					GMAIL_PUBSUB_TOPIC: optional("GMAIL_PUBSUB_TOPIC"),
-					GMAIL_PUSH_AUDIENCE: optional("GMAIL_PUSH_AUDIENCE"),
-					GMAIL_PUSH_SERVICE_ACCOUNT: optional("GMAIL_PUSH_SERVICE_ACCOUNT"),
-					GMAIL_PUSH_SUBSCRIPTION: optional("GMAIL_PUSH_SUBSCRIPTION"),
-				},
-				crons: ["*/15 * * * *"],
-			}),
+	Effect.flatMap(Alchemy.Stage, (stage) =>
+		Cloudflare.Worker("integrations-google", {
+			name: workerName("integrations-google", stage),
+			...workerSource,
+			workersDev: false,
+			env: {
+				GOOGLE_ACCOUNTS: Cloudflare.DurableObject("GoogleAccount", {
+					className: "GoogleAccount",
+				}),
+				OAUTH: Cloudflare.WorkerEntrypoint(oauth, "OAuthIntegrations"),
+				OAUTH_SERVICE_CREDENTIAL: credential,
+				ENTITIES_ADMIN: Cloudflare.WorkerEntrypoint(entities, "EntitiesAdmin"),
+				LOCAL_PROVIDER_ORIGIN: optional("LOCAL_PROVIDER_ORIGIN"),
+				GMAIL_PUBSUB_TOPIC: optional("GMAIL_PUBSUB_TOPIC"),
+				GMAIL_PUSH_AUDIENCE: optional("GMAIL_PUSH_AUDIENCE"),
+				GMAIL_PUSH_SERVICE_ACCOUNT: optional("GMAIL_PUSH_SERVICE_ACCOUNT"),
+				GMAIL_PUSH_SUBSCRIPTION: optional("GMAIL_PUSH_SUBSCRIPTION"),
+			},
+			crons: ["*/15 * * * *"],
+		}),
 	);

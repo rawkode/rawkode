@@ -16,10 +16,12 @@ export interface DocumentSummary {
 export interface DocumentBacklink extends DocumentSummary {
 	entityId: string;
 }
-export type SaveResult = { ok: true; document: StoredDocument } | {
-	ok: false;
-	conflict: StoredDocument | null;
-};
+export type SaveResult =
+	| { ok: true; document: StoredDocument }
+	| {
+			ok: false;
+			conflict: StoredDocument | null;
+	  };
 export interface DocumentsApi {
 	get(id: string): Promise<StoredDocument | null>;
 	list(prefix: string, limit?: number): Promise<DocumentSummary[]>;

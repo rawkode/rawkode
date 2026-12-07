@@ -72,8 +72,8 @@ test("opening a blank daily note does not create it; edits serialize against the
 			requests.push(JSON.parse(String(init?.body)));
 			return requests.length === 1
 				? new Promise((resolve) => {
-					finish = resolve;
-				})
+						finish = resolve;
+					})
 				: Promise.resolve(saved(2));
 		},
 	});
@@ -160,8 +160,8 @@ test("explicit flush saves immediately and waits for edits queued during the wri
 			requests.push(JSON.parse(String(init?.body)));
 			return requests.length === 1
 				? new Promise((resolve) => {
-					finish = resolve;
-				})
+						finish = resolve;
+					})
 				: Promise.resolve(saved(2));
 		},
 	});
@@ -182,12 +182,10 @@ test("explicit flush saves immediately and waits for edits queued during the wri
 });
 
 test("explicit flush blocks transitions after an error or conflict", async () => {
-	for (
-		const response of [
-			() => Promise.reject(new Error("offline")),
-			() => Promise.resolve(new Response(null, { status: 409 })),
-		]
-	) {
+	for (const response of [
+		() => Promise.reject(new Error("offline")),
+		() => Promise.resolve(new Response(null, { status: 409 })),
+	]) {
 		const saver = createDocumentSaver({
 			id: "daily:2026-09-10",
 			revision: 1,

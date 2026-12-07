@@ -35,7 +35,7 @@ export const startAccount = async (
 	}
 	await storage.put("connection", connectionId);
 	const alarm = await storage.getAlarm();
-	if (alarm === null || immediate && alarm > Date.now() + 1000) {
+	if (alarm === null || (immediate && alarm > Date.now() + 1000)) {
 		await storage.setAlarm(Date.now() + 1000);
 	}
 };
@@ -50,8 +50,9 @@ export const syncAccount = async (
 	await storage.setAlarm(Date.now() + 15 * 60_000);
 	try {
 		using oauth = await connectOAuth(env.OAUTH, env.OAUTH_SERVICE_CREDENTIAL);
-		const connection = (await oauth.listConnections()).find((c) =>
-			c.id === id && c.providerId === "google" && c.status === "connected"
+		const connection = (await oauth.listConnections()).find(
+			(c) =>
+				c.id === id && c.providerId === "google" && c.status === "connected",
 		);
 		if (!connection) {
 			await storage.deleteAlarm();
@@ -66,7 +67,9 @@ export const syncAccount = async (
 		if (env.GMAIL_PUBSUB_TOPIC && connection.scopes.includes(scopes.gmail)) {
 			const watch = await env.DB.prepare(
 				"SELECT renewed_at FROM gmail_watches WHERE connection_id = ?",
-			).bind(id).first<{ renewed_at: number }>();
+			)
+				.bind(id)
+				.first<{ renewed_at: number }>();
 			if (watch && watch.renewed_at < Date.now() - 86_400_000) {
 				await watchMail(env, oauth, connection);
 			}
@@ -78,7 +81,7 @@ export const syncAccount = async (
 	} catch {
 		if (await storage.get<boolean>("deleted")) return;
 		const failures = Math.min(
-			(await storage.get<number>("failures") ?? 0) + 1,
+			((await storage.get<number>("failures")) ?? 0) + 1,
 			10,
 		);
 		await storage.put("failures", failures);
@@ -98,7 +101,7 @@ export class GoogleAccount extends DurableObject<CalendarEnv> {
 	constructor(ctx: DurableObjectState, env: CalendarEnv) {
 		super(ctx, env);
 		ctx.blockConcurrencyWhile(() =>
-			Promise.resolve().then(() => migrateAccount(ctx.storage, migrations))
+			Promise.resolve().then(() => migrateAccount(ctx.storage, migrations)),
 		);
 		this.#local = accountStorage(ctx.storage);
 	}
@@ -121,9 +124,11 @@ export class GoogleAccount extends DurableObject<CalendarEnv> {
 			this.env.OAUTH,
 			this.env.OAUTH_SERVICE_CREDENTIAL,
 		);
-		const connection = (await oauth.listConnections()).find((row) =>
-			row.id === connectionId && row.providerId === "google" &&
-			row.status === "connected"
+		const connection = (await oauth.listConnections()).find(
+			(row) =>
+				row.id === connectionId &&
+				row.providerId === "google" &&
+				row.status === "connected",
 		);
 		if (!connection) throw new Error("Google access is not authorized");
 		this.#local.revive(connection.grantVersion);
@@ -142,10 +147,8 @@ export class GoogleAccount extends DurableObject<CalendarEnv> {
 		return this.#run(id, owner, (api) => api.sync(id));
 	}
 	listRecords(id: string, owner: string, collection: string, after = "") {
-		return this.#run(
-			id,
-			owner,
-			(api) => api.listRecords(id, collection, after),
+		return this.#run(id, owner, (api) =>
+			api.listRecords(id, collection, after),
 		);
 	}
 	searchMail(id: string, owner: string, query: string, pageToken?: string) {
@@ -194,10 +197,7 @@ export class GoogleAccount extends DurableObject<CalendarEnv> {
 			removal.connectionId,
 		);
 		if (
-			await hasContactProjectionOutbox(
-				this.#local.db,
-				removal.connectionId,
-			)
+			await hasContactProjectionOutbox(this.#local.db, removal.connectionId)
 		) {
 			await this.ctx.storage.setAlarm(Date.now() + 1_000);
 			return false;
@@ -213,14 +213,21 @@ export class GoogleAccount extends DurableObject<CalendarEnv> {
 			this.env.OAUTH_SERVICE_CREDENTIAL,
 		);
 		if (
-			!(await oauth.listConnections()).some((row) =>
-				row.id === id && row.providerId === "google" &&
-				row.status === "connected" && row.scopes.includes(scopes.gmail)
+			!(await oauth.listConnections()).some(
+				(row) =>
+					row.id === id &&
+					row.providerId === "google" &&
+					row.status === "connected" &&
+					row.scopes.includes(scopes.gmail),
 			)
-		) return;
-		await this.#local.db.prepare(
-			"UPDATE gmail_watches SET history_id = ?, notified_at = ? WHERE connection_id = ? AND email = ? AND (length(history_id) < length(?) OR (length(history_id) = length(?) AND history_id < ?))",
-		).bind(history, Date.now(), id, email, history, history, history).run();
+		)
+			return;
+		await this.#local.db
+			.prepare(
+				"UPDATE gmail_watches SET history_id = ?, notified_at = ? WHERE connection_id = ? AND email = ? AND (length(history_id) < length(?) OR (length(history_id) = length(?) AND history_id < ?))",
+			)
+			.bind(history, Date.now(), id, email, history, history, history)
+			.run();
 	}
 	override alarm() {
 		if (this.#local.deleted()) return Promise.resolve();

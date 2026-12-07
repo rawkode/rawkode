@@ -87,8 +87,8 @@ const createApi = (
 							results: sql.includes("collection = 'calendars'")
 								? [calendar]
 								: sql.includes("google_syncs")
-								? syncs
-								: [event, allDayEvent],
+									? syncs
+									: [event, allDayEvent],
 						}),
 				}),
 			}),
@@ -105,8 +105,8 @@ test("Today reads provider-expanded event instances from storage", async () => {
 	);
 	assert.equal(result.partial, false);
 	assert.equal(result.events.length, 2);
-	const timed = result.events.find(({ id }) =>
-		id === "series_20260910T120000Z"
+	const timed = result.events.find(
+		({ id }) => id === "series_20260910T120000Z",
 	);
 	const allDay = result.events.find(({ id }) => id === "all_day_20260910");
 	assert.equal(timed?.start?.dateTime, "2026-09-10T12:00:00Z");
@@ -132,18 +132,16 @@ test("Today accepts the full three-day query window", async () => {
 });
 
 test("Today preserves actual calendar RGB colors and omits missing or invalid values", async () => {
-	for (
-		const input of [
-			"#Ab12Ef",
-			undefined,
-			"red",
-			"#fff",
-			"#12345678",
-			"#123456\n",
-			"url(https://example.com)",
-			42,
-		]
-	) {
+	for (const input of [
+		"#Ab12Ef",
+		undefined,
+		"red",
+		"#fff",
+		"#12345678",
+		"#123456\n",
+		"url(https://example.com)",
+		42,
+	]) {
 		const result = await createApi("owner", input).upcoming(
 			connection.id,
 			"2026-09-10T00:00:00.000Z",

@@ -26,9 +26,9 @@ export const INTEGRATION_TAGS = {
 
 export const MAX_TAG_DEPTH = 32;
 
-export type BaseTagId = typeof BASE_TAGS[keyof typeof BASE_TAGS];
+export type BaseTagId = (typeof BASE_TAGS)[keyof typeof BASE_TAGS];
 export type IntegrationTagId =
-	typeof INTEGRATION_TAGS[keyof typeof INTEGRATION_TAGS];
+	(typeof INTEGRATION_TAGS)[keyof typeof INTEGRATION_TAGS];
 export type TagKind = "base" | "integration" | "user";
 export type FieldType =
 	| "text"
@@ -129,10 +129,10 @@ export interface EntityRevisionConflict {
 export type EntityMutationResult =
 	| { ok: true; entity: CanonicalEntity; conflicts: readonly [] }
 	| {
-		ok: false;
-		entity: CanonicalEntity;
-		conflicts: readonly EntityRevisionConflict[];
-	};
+			ok: false;
+			entity: CanonicalEntity;
+			conflicts: readonly EntityRevisionConflict[];
+	  };
 
 export interface EntitySummary {
 	id: string;

@@ -1,6 +1,6 @@
-type D2Instance = InstanceType<(typeof import("@terrastruct/d2"))["D2"]>;
+type D2Instance = InstanceType<typeof import("@terrastruct/d2")["D2"]>;
 let d2: Promise<D2Instance> | undefined;
-let mermaid: Promise<(typeof import("mermaid"))["default"]> | undefined;
+let mermaid: Promise<typeof import("mermaid")["default"]> | undefined;
 let serial = Promise.resolve();
 let d2Serial = Promise.resolve();
 

@@ -26,9 +26,7 @@ const environment = (db: D1Database): OAuthEnv => ({
 });
 
 test("managed Google metadata preserves foreign keys without storing credentials and rejects identity replacement", async () => {
-	const storage = await testDatabase(
-		"../../integrations/oauth/migrations",
-	);
+	const storage = await testDatabase("../../integrations/oauth/migrations");
 	try {
 		const env = environment(storage.db);
 		const api = createAdminApi(env, "owner");
@@ -45,25 +43,25 @@ test("managed Google metadata preserves foreign keys without storing credentials
 			"profile",
 		]);
 		// Existing metadata must adopt requested scopes without changing issued grants.
-		await storage.db.prepare(
-			"UPDATE oauth_apps SET scopes = ?, name = ? WHERE id = 'google'",
-		)
-			.bind(JSON.stringify(["openid", "email"]), "Google Calendar").run();
+		await storage.db
+			.prepare("UPDATE oauth_apps SET scopes = ?, name = ? WHERE id = 'google'")
+			.bind(JSON.stringify(["openid", "email"]), "Google Calendar")
+			.run();
 		const authorization = await api.beginConnection({
 			appId: "google",
 			browserBindingHash: "a".repeat(64),
 		});
 		assert.deepEqual(
-			new URL(authorization.authorizationUrl).searchParams.get("scope")?.split(
-				" ",
-			),
+			new URL(authorization.authorizationUrl).searchParams
+				.get("scope")
+				?.split(" "),
 			apps[0].scopes,
 		);
 		assert.deepEqual((await api.listApps())[0].scopes, apps[0].scopes);
 		assert.equal(
-			storage.sqlite.query(
-				"SELECT client_secret FROM oauth_apps WHERE id = 'google'",
-			).get()?.client_secret,
+			storage.sqlite
+				.query("SELECT client_secret FROM oauth_apps WHERE id = 'google'")
+				.get()?.client_secret,
 			"",
 		);
 		const dynamic = await api.createApp({
@@ -83,8 +81,10 @@ test("managed Google metadata preserves foreign keys without storing credentials
 			/identity changed/,
 		);
 		await assert.rejects(
-			createAdminApi({ ...env, GOOGLE_CLIENT_SECRET: undefined }, "owner")
-				.listApps(),
+			createAdminApi(
+				{ ...env, GOOGLE_CLIENT_SECRET: undefined },
+				"owner",
+			).listApps(),
 			/configured together/,
 		);
 		const removed = {
@@ -103,9 +103,7 @@ test("managed Google metadata preserves foreign keys without storing credentials
 });
 
 test("managed Google callback and refresh use the current Secrets Store client secret", async () => {
-	const storage = await testDatabase(
-		"../../integrations/oauth/migrations",
-	);
+	const storage = await testDatabase("../../integrations/oauth/migrations");
 	const mock = await startMockGoogle(0);
 	const originalFetch = globalThis.fetch;
 	const submitted: string[] = [];
@@ -147,16 +145,18 @@ test("managed Google callback and refresh use the current Secrets Store client s
 		await admin.grantService(connection.id, "integrations-google");
 		storage.sqlite.exec("UPDATE oauth_connections SET expires_at = 1");
 		currentSecret = "rotated-secret";
-		const token = await createIntegrationApi(env, "g".repeat(40))
-			.getAccessToken(connection.id, [
-				"https://www.googleapis.com/auth/calendar.readonly",
-			]);
+		const token = await createIntegrationApi(
+			env,
+			"g".repeat(40),
+		).getAccessToken(connection.id, [
+			"https://www.googleapis.com/auth/calendar.readonly",
+		]);
 		assert.ok(token.accessToken);
 		assert.deepEqual(submitted, ["callback-secret", "rotated-secret"]);
 		assert.equal(
-			storage.sqlite.query(
-				"SELECT client_secret FROM oauth_apps WHERE id = 'google'",
-			).get()?.client_secret,
+			storage.sqlite
+				.query("SELECT client_secret FROM oauth_apps WHERE id = 'google'")
+				.get()?.client_secret,
 			"",
 		);
 	} finally {

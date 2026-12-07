@@ -8,15 +8,13 @@ export const loadDocument = (editor: Editor, input: unknown): void => {
 	const doc = editor.schema.nodeFromJSON(note);
 	doc.check();
 	const previous = editor.state;
-	const transaction = previous.tr.replaceWith(
-		0,
-		previous.doc.content.size,
-		doc.content,
-	)
-		.setMeta("preventUpdate", true).setMeta("addToHistory", false);
-	transaction.setSelection(Selection.atStart(transaction.doc)).setStoredMarks(
-		null,
-	);
+	const transaction = previous.tr
+		.replaceWith(0, previous.doc.content.size, doc.content)
+		.setMeta("preventUpdate", true)
+		.setMeta("addToHistory", false);
+	transaction
+		.setSelection(Selection.atStart(transaction.doc))
+		.setStoredMarks(null);
 	const nextState = EditorState.create({
 		schema: editor.schema,
 		doc: transaction.doc,

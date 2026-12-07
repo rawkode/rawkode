@@ -25,7 +25,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		if (
 			!["GET", "HEAD"].includes(context.request.method) &&
 			!sameOriginPost(context.request, bindings.WEBSITE_ORIGIN)
-		) return new Response("Request origin is not allowed.", { status: 403 });
+		)
+			return new Response("Request origin is not allowed.", { status: 403 });
 	}
 	const nonce = crypto.randomUUID().replaceAll("-", "");
 	const upstream = await next();
@@ -42,11 +43,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		`default-src 'self'; script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'self' https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://accounts.google.com https://github.com`,
 	);
 	if (response.headers.get("Content-Type")?.includes("text/html")) {
-		return new HTMLRewriter().on("script", {
-			element: (element) => {
-				element.setAttribute("nonce", nonce);
-			},
-		}).transform(response);
+		return new HTMLRewriter()
+			.on("script", {
+				element: (element) => {
+					element.setAttribute("nonce", nonce);
+				},
+			})
+			.transform(response);
 	}
 	return response;
 });

@@ -37,7 +37,10 @@ const storage = (): VoiceStorage => {
 				data = draft;
 				return result as T;
 			});
-			tail = result.then(() => {}, () => {});
+			tail = result.then(
+				() => {},
+				() => {},
+			);
 			return result;
 		},
 	};
@@ -68,21 +71,26 @@ test("voice status exposes only the verified owner's receipts without provider a
 	let current: typeof owner | null = owner;
 	let providerCalls = 0;
 	let secretReads = 0;
-	const handler = createOwnerVoiceRuntime(disk, owner, {
-		...env,
-		OPENAI_API_KEY: {
-			get: () => {
-				secretReads++;
-				throw new Error("Status must not read model credentials");
+	const handler = createOwnerVoiceRuntime(
+		disk,
+		owner,
+		{
+			...env,
+			OPENAI_API_KEY: {
+				get: () => {
+					secretReads++;
+					throw new Error("Status must not read model credentials");
+				},
 			},
 		},
-	}, {
-		authenticate: () => Promise.resolve(current),
-		fetch: (() => {
-			providerCalls++;
-			throw new Error("Status must not call the provider");
-		}) as typeof fetch,
-	});
+		{
+			authenticate: () => Promise.resolve(current),
+			fetch: (() => {
+				providerCalls++;
+				throw new Error("Status must not call the provider");
+			}) as typeof fetch,
+		},
+	);
 	const response = await handler(request("/api/voice/status"));
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get("Cache-Control"), "no-store");
@@ -115,9 +123,9 @@ test("owner runtime grants explicit start, verifies provider hangup, and idempot
 				String(url).endsWith("/hangup")
 					? new Response(null, { status: 204 })
 					: Response.json({
-						session: { id: "live_opaque" },
-						transport: { sdp: "v=0\r\n" },
-					}),
+							session: { id: "live_opaque" },
+							transport: { sdp: "v=0\r\n" },
+						}),
 			);
 		}) as typeof fetch,
 	});
@@ -150,9 +158,9 @@ test("provider hangup failure retains session quota and closed day grants fail",
 				String(url).endsWith("/hangup")
 					? new Response(null, { status: fail ? 500 : 204 })
 					: Response.json({
-						session: { id: "live_opaque" },
-						transport: { sdp: "v=0\r\n" },
-					}),
+							session: { id: "live_opaque" },
+							transport: { sdp: "v=0\r\n" },
+						}),
 			)) as typeof fetch,
 	});
 	await handler(start());
@@ -165,12 +173,14 @@ test("provider hangup failure retains session quota and closed day grants fail",
 	fail = false;
 	await handler(request("/api/voice/sessions/live_opaque/end"));
 	assert.equal(
-		(await handler(
-			request("/api/voice/sessions/live_opaque/day", {
-				date: "2026-09-13",
-				timeZone: "Europe/London",
-			}),
-		)).status,
+		(
+			await handler(
+				request("/api/voice/sessions/live_opaque/day", {
+					date: "2026-09-13",
+					timeZone: "Europe/London",
+				}),
+			)
+		).status,
 		403,
 	);
 });
@@ -244,28 +254,35 @@ test("explicit provider rejection releases concurrency while preserving request 
 			calls++;
 			return Promise.resolve(
 				calls === 1
-					? Response.json({
-						error: {
-							code: "model_not_found",
-							type: "invalid_request_error",
-							message: "private provider detail",
-						},
-					}, { status: 400 })
+					? Response.json(
+							{
+								error: {
+									code: "model_not_found",
+									type: "invalid_request_error",
+									message: "private provider detail",
+								},
+							},
+							{ status: 400 },
+						)
 					: Response.json({
-						session: { id: "live_recovered" },
-						transport: { sdp: "v=0\r\n" },
-					}),
+							session: { id: "live_recovered" },
+							transport: { sdp: "v=0\r\n" },
+						}),
 			);
 		}) as typeof fetch,
 	});
 	assert.equal((await handler(start())).status, 502);
 	assert.equal((await handler(start())).status, 403);
 	assert.equal(
-		(await handler(request("/api/voice/sessions", {
-			sdp: "v=0\r\n",
-			device: "iphone",
-			requestID: "request-number-0002",
-		}))).status,
+		(
+			await handler(
+				request("/api/voice/sessions", {
+					sdp: "v=0\r\n",
+					device: "iphone",
+					requestID: "request-number-0002",
+				}),
+			)
+		).status,
 		201,
 	);
 	assert.equal(calls, 2);
@@ -297,12 +314,13 @@ test("recovery requires explicit owner acknowledgement and never calls the provi
 		requestID: "request-number-0001",
 		acknowledgeUnconfirmedSession: true,
 	};
-	for (
-		const body of [{ requestID: payload.requestID }, {
+	for (const body of [
+		{ requestID: payload.requestID },
+		{
 			...payload,
 			acknowledgeUnconfirmedSession: false,
-		}]
-	) {
+		},
+	]) {
 		assert.equal(
 			(await handler(request("/api/voice/recovery", body))).status,
 			400,
@@ -316,18 +334,20 @@ test("recovery requires explicit owner acknowledgement and never calls the provi
 	current = owner;
 	const response = await handler(request("/api/voice/recovery", payload));
 	assert.equal(response.status, 200);
-	const body = await response.json() as {
+	const body = (await response.json()) as {
 		receipts: { state: string; recoveredAt?: number }[];
 	};
 	assert.equal(body.receipts[0].state, "unknown");
 	assert.equal(typeof body.receipts[0].recoveredAt, "number");
 	assert.equal(
-		(await handler(
-			request("/api/voice/recovery", {
-				...payload,
-				requestID: "request-number-9999",
-			}),
-		)).status,
+		(
+			await handler(
+				request("/api/voice/recovery", {
+					...payload,
+					requestID: "request-number-9999",
+				}),
+			)
+		).status,
 		409,
 	);
 });

@@ -27,16 +27,18 @@ export const boundedVoiceLoader = (loader: WorkerLoader): WorkerLoader => {
 
 export const boundedVoiceToolResult = (value: unknown): { result: unknown } => {
 	if (value && typeof value === "object" && "error" in value && value.error) {
-		const code = value.error === "Voice execution deadline or cancellation"
-			? "executor_deadline"
-			: value.error === "Voice execution canceled"
-			? "executor_cancelled"
-			: "executor_failed";
+		const code =
+			value.error === "Voice execution deadline or cancellation"
+				? "executor_deadline"
+				: value.error === "Voice execution canceled"
+					? "executor_cancelled"
+					: "executor_failed";
 		throw new VoiceExecutionError(code);
 	}
-	const result = value && typeof value === "object" && "result" in value
-		? value.result
-		: null;
+	const result =
+		value && typeof value === "object" && "result" in value
+			? value.result
+			: null;
 	let serialized: string | undefined;
 	try {
 		serialized = JSON.stringify(result);
@@ -68,7 +70,9 @@ export const createBoundedVoiceExecutor = (
 			if (typeof method === "function") {
 				try {
 					method.call(resource);
-				} catch { /* Preserve the execution outcome. */ }
+				} catch {
+					/* Preserve the execution outcome. */
+				}
 			}
 		};
 		const track = <T extends object>(resource: T): T => {
@@ -101,7 +105,7 @@ export const createBoundedVoiceExecutor = (
 			}
 			return await Promise.race([
 				Promise.resolve().then(() =>
-					create(tracked).execute(code, providers, executionOptions)
+					create(tracked).execute(code, providers, executionOptions),
 				),
 				new Promise<import("@cloudflare/codemode").ExecuteResult>((resolve) => {
 					cancel = () => {

@@ -44,15 +44,16 @@ test("cleanup proof is owner/provider scoped and works without a grant or connec
 			clientSecret: "secret",
 			scopes: ["read:user"],
 		});
-		for (
-			const [id, app] of [["google-account", google], [
-				"github-account",
-				github,
-			]] as const
-		) {
-			await db.prepare(
-				"INSERT INTO oauth_connections (id,app_id,owner_id,account_id,account_label,scopes,expires_at,created_at) VALUES (?,?,'alice','provider-id','account','[]',NULL,0)",
-			).bind(id, app.id).run();
+		for (const [id, app] of [
+			["google-account", google],
+			["github-account", github],
+		] as const) {
+			await db
+				.prepare(
+					"INSERT INTO oauth_connections (id,app_id,owner_id,account_id,account_label,scopes,expires_at,created_at) VALUES (?,?,'alice','provider-id','account','[]',NULL,0)",
+				)
+				.bind(id, app.id)
+				.run();
 		}
 		const api = createIntegrationApi(env, googleCredential);
 		assert.equal(
@@ -92,8 +93,10 @@ test("cleanup proof is owner/provider scoped and works without a grant or connec
 			true,
 		);
 		await assert.rejects(
-			createIntegrationApi(env, "invalid-credential-012345678901234567890")
-				.canDeleteConnection("google-account", "alice"),
+			createIntegrationApi(
+				env,
+				"invalid-credential-012345678901234567890",
+			).canDeleteConnection("google-account", "alice"),
 			/Unauthorized/,
 		);
 	} finally {

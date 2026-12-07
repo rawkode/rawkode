@@ -19,8 +19,12 @@ if (backend ? !cookie : !apiKey) {
 if (backend) {
 	const url = new URL(backend);
 	if (
-		url.protocol !== "https:" || url.username || url.password ||
-		url.pathname !== "/" || url.search || url.hash
+		url.protocol !== "https:" ||
+		url.username ||
+		url.password ||
+		url.pathname !== "/" ||
+		url.search ||
+		url.hash
 	) {
 		throw new Error("VOICE_TEST_ORIGIN must be an HTTPS origin");
 	}
@@ -40,19 +44,19 @@ const remote = async (path: string, payload: unknown) => {
 			signal: AbortSignal.timeout(20_000),
 			headers: backend
 				? {
-					"Content-Type": "application/json",
-					Origin: new URL(backend).origin,
-					Cookie: cookie!,
-				}
+						"Content-Type": "application/json",
+						Origin: new URL(backend).origin,
+						Cookie: cookie!,
+					}
 				: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${apiKey}`,
-				},
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${apiKey}`,
+					},
 			body: JSON.stringify(payload),
 		},
 	);
 	if (!response.ok) {
-		const value = await response.json().catch(() => null) as {
+		const value = (await response.json().catch(() => null)) as {
 			error?: { code?: unknown; type?: unknown };
 		} | null;
 		const code = value?.error?.code;
@@ -80,103 +84,113 @@ const server = Bun.serve({
 	hostname: "127.0.0.1",
 	port: 0,
 	fetch: async (request) => {
-	const url = new URL(request.url);
-	if (url.origin !== origin) {
-		return new Response("Invalid host", { status: 403 });
-	}
-	if (request.method === "GET") {
-		if (url.pathname === "/") {
-			return new Response(html.replace("TEST_TOKEN", token), {
-				headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
-			});
+		const url = new URL(request.url);
+		if (url.origin !== origin) {
+			return new Response("Invalid host", { status: 403 });
 		}
-		if (url.pathname === "/client.js") {
-			return new Response(script, {
-				headers: { "Content-Type": "text/javascript" },
-			});
-		}
-		if (url.pathname === "/input.wav") {
-			return new Response(input, { headers: { "Content-Type": "audio/wav" } });
-		}
-		return new Response("Not found", { status: 404 });
-	}
-	if (
-		request.method !== "POST" || request.headers.get("origin") !== origin ||
-		request.headers.get("x-test-token") !== token
-	) return json({ error: "Forbidden" }, 403);
-	try {
-		if (url.pathname === "/session") {
-			if (sessions.size) {
-				return json({ error: "A test session is already active" }, 409);
+		if (request.method === "GET") {
+			if (url.pathname === "/") {
+				return new Response(html.replace("TEST_TOKEN", token), {
+					headers: { "Content-Type": "text/html", "Cache-Control": "no-store" },
+				});
 			}
-			const body = await request.json() as Record<string, unknown>;
-			if (
-				typeof body.sdp !== "string" || body.sdp.length > 60_000 ||
-				!body.sdp.startsWith("v=0")
-			) return json({ error: "Invalid SDP" }, 400);
-			const response = await remote(
-				"sessions",
-				backend
-					? {
-						sdp: body.sdp,
-						device: "iphone",
-						requestID: crypto.randomUUID(),
-						timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-					}
-					: {
-						session: {
-							model: "gpt-live-1",
-							store: false,
-							instructions:
-								"This is a synthetic-audio transport test. Respond briefly to the caller. You have no application tools or private user data.",
-						},
-						transport: { type: "webrtc", sdp: body.sdp },
-					},
-			);
-			if (
-				typeof response.session?.id !== "string" ||
-				typeof response.transport?.sdp !== "string"
-			) throw new Error("Invalid session answer");
-			const id = response.session.id;
-			sessions.add(id);
-			setTimeout(() => {
-				end(id).catch(() =>
-					console.error("Timed test hangup was not confirmed")
+			if (url.pathname === "/client.js") {
+				return new Response(script, {
+					headers: { "Content-Type": "text/javascript" },
+				});
+			}
+			if (url.pathname === "/input.wav") {
+				return new Response(input, {
+					headers: { "Content-Type": "audio/wav" },
+				});
+			}
+			return new Response("Not found", { status: 404 });
+		}
+		if (
+			request.method !== "POST" ||
+			request.headers.get("origin") !== origin ||
+			request.headers.get("x-test-token") !== token
+		)
+			return json({ error: "Forbidden" }, 403);
+		try {
+			if (url.pathname === "/session") {
+				if (sessions.size) {
+					return json({ error: "A test session is already active" }, 409);
+				}
+				const body = (await request.json()) as Record<string, unknown>;
+				if (
+					typeof body.sdp !== "string" ||
+					body.sdp.length > 60_000 ||
+					!body.sdp.startsWith("v=0")
+				)
+					return json({ error: "Invalid SDP" }, 400);
+				const response = await remote(
+					"sessions",
+					backend
+						? {
+								sdp: body.sdp,
+								device: "iphone",
+								requestID: crypto.randomUUID(),
+								timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+							}
+						: {
+								session: {
+									model: "gpt-live-1",
+									store: false,
+									instructions:
+										"This is a synthetic-audio transport test. Respond briefly to the caller. You have no application tools or private user data.",
+								},
+								transport: { type: "webrtc", sdp: body.sdp },
+							},
 				);
-			}, 90_000);
-			return json(response);
-		}
-		if (url.pathname === "/end") {
-			const { id } = await request.json() as Record<string, unknown>;
-			if (typeof id !== "string" || !sessions.has(id)) {
-				return json({ state: "not-owned" }, 404);
+				if (
+					typeof response.session?.id !== "string" ||
+					typeof response.transport?.sdp !== "string"
+				)
+					throw new Error("Invalid session answer");
+				const id = response.session.id;
+				sessions.add(id);
+				setTimeout(() => {
+					end(id).catch(() =>
+						console.error("Timed test hangup was not confirmed"),
+					);
+				}, 90_000);
+				return json(response);
 			}
-			await end(id);
-			return json({ state: "closed" });
-		}
-		if (url.pathname === "/result") {
-			const body = new Uint8Array(await request.arrayBuffer());
-			if (body.length > 16_000_000) throw new Error("Output exceeds limit");
-			await Bun.write(`${outputDirectory}/remote-audio.webm`, body);
-			return json({ saved: true });
-		}
-		if (url.pathname === "/events") {
-			const text = await request.text();
-			if (text.length > 1_000_000) throw new Error("Events exceed limit");
-			const events = JSON.parse(text);
-			await Bun.write(
-				`${outputDirectory}/events.json`,
-				JSON.stringify(events, null, 2),
+			if (url.pathname === "/end") {
+				const { id } = (await request.json()) as Record<string, unknown>;
+				if (typeof id !== "string" || !sessions.has(id)) {
+					return json({ state: "not-owned" }, 404);
+				}
+				await end(id);
+				return json({ state: "closed" });
+			}
+			if (url.pathname === "/result") {
+				const body = new Uint8Array(await request.arrayBuffer());
+				if (body.length > 16_000_000) throw new Error("Output exceeds limit");
+				await Bun.write(`${outputDirectory}/remote-audio.webm`, body);
+				return json({ saved: true });
+			}
+			if (url.pathname === "/events") {
+				const text = await request.text();
+				if (text.length > 1_000_000) throw new Error("Events exceed limit");
+				const events = JSON.parse(text);
+				await Bun.write(
+					`${outputDirectory}/events.json`,
+					JSON.stringify(events, null, 2),
+				);
+				return json({ saved: true });
+			}
+			return json({ error: "Not found" }, 404);
+		} catch (error) {
+			return json(
+				{
+					error: error instanceof Error ? error.message : "Test failed",
+				},
+				502,
 			);
-			return json({ saved: true });
 		}
-		return json({ error: "Not found" }, 404);
-	} catch (error) {
-		return json({
-			error: error instanceof Error ? error.message : "Test failed",
-		}, 502);
-	}
-},
+	},
 });
 origin = `http://127.0.0.1:${server.port}`;
 console.log(

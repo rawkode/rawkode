@@ -12,21 +12,24 @@ const usage = {
 	outputTokens: { total: 1, text: 1, reasoning: 0 },
 };
 const workflow = () => {
-	let modelSteps = 0, writes = 0;
+	let modelSteps = 0,
+		writes = 0;
 	const operations: string[] = [];
 	const model = new MockLanguageModelV4({
 		doGenerate: (options) => {
 			const step = modelSteps++;
 			if (step < 4) {
 				return Promise.resolve({
-					content: [{
-						type: "tool-call" as const,
-						toolCallId: `call-${step}`,
-						toolName: "codemode",
-						input: JSON.stringify({
-							operation: ["search", "schema", "create", "readback"][step],
-						}),
-					}],
+					content: [
+						{
+							type: "tool-call" as const,
+							toolCallId: `call-${step}`,
+							toolName: "codemode",
+							input: JSON.stringify({
+								operation: ["search", "schema", "create", "readback"][step],
+							}),
+						},
+					],
 					finishReason: { unified: "tool-calls" as const, raw: undefined },
 					usage,
 					warnings: [],
@@ -35,10 +38,12 @@ const workflow = () => {
 			assert.deepEqual(options.toolChoice, { type: "none" });
 			assert.ok(JSON.stringify(options.prompt).includes("persisted-url"));
 			return Promise.resolve({
-				content: [{
-					type: "text" as const,
-					text: "Saved the link and verified its URL.",
-				}],
+				content: [
+					{
+						type: "text" as const,
+						text: "Saved the link and verified its URL.",
+					},
+				],
 				finishReason: { unified: "stop" as const, raw: undefined },
 				usage,
 				warnings: [],

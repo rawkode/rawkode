@@ -36,14 +36,14 @@ test("provider selection and development overrides fail closed", () => {
 		provider("github", {
 			...env,
 			LOCAL_PROVIDER_ORIGIN: "http://localhost:8790",
-		})
+		}),
 	);
 	assert.throws(() =>
 		provider("github", {
 			...env,
 			WEBSITE_ORIGIN: "http://localhost:4321",
 			LOCAL_PROVIDER_ORIGIN: "https://evil.example",
-		})
+		}),
 	);
 	assert.deepEqual(
 		provider("google", env).validateScopes([
@@ -84,21 +84,25 @@ test("credential vault authenticates row context and supports old encryption key
 
 test("GitHub scope coverage follows documented implication without widening other providers or reversing grants", () => {
 	assert.equal(
-		coversScopes("github", ["user"], [
-			"read:user",
-			"user:email",
-			"user:follow",
-		]),
+		coversScopes(
+			"github",
+			["user"],
+			["read:user", "user:email", "user:follow"],
+		),
 		true,
 	);
 	assert.equal(
-		coversScopes("github", ["repo"], [
-			"public_repo",
-			"repo:status",
-			"repo_deployment",
-			"repo:invite",
-			"security_events",
-		]),
+		coversScopes(
+			"github",
+			["repo"],
+			[
+				"public_repo",
+				"repo:status",
+				"repo_deployment",
+				"repo:invite",
+				"security_events",
+			],
+		),
 		true,
 	);
 	assert.equal(coversScopes("github", ["public_repo"], ["repo"]), false);

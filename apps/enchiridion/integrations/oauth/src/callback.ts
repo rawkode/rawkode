@@ -19,7 +19,8 @@ export const callback = async (
 	const origin = websiteOrigin(env);
 	const state = url.searchParams.get("state");
 	if (
-		!state || !/^[A-Za-z0-9_-]{43}$/.test(state) ||
+		!state ||
+		!/^[A-Za-z0-9_-]{43}$/.test(state) ||
 		url.searchParams.getAll("state").length !== 1
 	) {
 		return new Response(
@@ -30,15 +31,14 @@ export const callback = async (
 	const stateId = await sha256(state);
 	const secure = origin.startsWith("https:");
 	const cookieName = bindingCookieName(stateId, secure);
-	const cookies = (request.headers.get("Cookie") || "").split(";").map((v) =>
-		v.trim()
-	);
+	const cookies = (request.headers.get("Cookie") || "")
+		.split(";")
+		.map((v) => v.trim());
 	const matches = cookies.filter((cookie) =>
-		cookie.startsWith(`${cookieName}=`)
+		cookie.startsWith(`${cookieName}=`),
 	);
-	const binding = matches.length === 1
-		? matches[0].slice(cookieName.length + 1)
-		: "";
+	const binding =
+		matches.length === 1 ? matches[0].slice(cookieName.length + 1) : "";
 	if (!/^[A-Za-z0-9_-]{43}$/.test(binding)) {
 		return new Response(
 			"This connection was started in another browser, or has expired.",
@@ -124,9 +124,11 @@ export const callback = async (
 		const old = await env.DB.prepare(
 			"SELECT * FROM oauth_connections WHERE app_id = ? AND owner_id = ? AND account_id = ?",
 		)
-			.bind(app.id, session.owner_id, identity.id).first<ConnectionRow>();
+			.bind(app.id, session.owner_id, identity.id)
+			.first<ConnectionRow>();
 		if (
-			tokens.expires_in !== undefined && !tokens.refresh_token &&
+			tokens.expires_in !== undefined &&
+			!tokens.refresh_token &&
 			!old?.refresh_token
 		) {
 			result = "offline";
@@ -140,11 +142,12 @@ export const callback = async (
 		);
 		const refresh = tokens.refresh_token
 			? await vault.encrypt(tokens.refresh_token, `connection:${id}:refresh`)
-			: old?.refresh_token ?? null;
+			: (old?.refresh_token ?? null);
 		const label = identity.label;
-		const expires = tokens.expires_in === undefined
-			? null
-			: Date.now() + tokens.expires_in * 1000;
+		const expires =
+			tokens.expires_in === undefined
+				? null
+				: Date.now() + tokens.expires_in * 1000;
 		stage = "save-connection";
 		if (old) {
 			const update = await env.DB.prepare(
@@ -159,7 +162,8 @@ export const callback = async (
 					expires,
 					id,
 					old.version,
-				).run();
+				)
+				.run();
 			if (update.meta.changes !== 1) {
 				throw new Error("Connection changed during authorization.");
 			}
@@ -179,7 +183,8 @@ export const callback = async (
 					refresh,
 					expires,
 					Date.now(),
-				).run();
+				)
+				.run();
 		}
 		result = "connected";
 	} catch (error) {
@@ -224,11 +229,14 @@ const readIdentity = async (
 			throw new Error("GitHub identity redirects are not allowed.");
 		}
 		if (!response.ok) throw new Error("GitHub identity lookup failed.");
-		const user = await response.json() as { id?: unknown; login?: unknown };
+		const user = (await response.json()) as { id?: unknown; login?: unknown };
 		if (
-			!Number.isSafeInteger(user.id) || (user.id as number) <= 0 ||
-			typeof user.login !== "string" || !user.login
-		) throw new Error("Invalid GitHub identity.");
+			!Number.isSafeInteger(user.id) ||
+			(user.id as number) <= 0 ||
+			typeof user.login !== "string" ||
+			!user.login
+		)
+			throw new Error("Invalid GitHub identity.");
 		return { id: String(user.id), label: user.login };
 	}
 	const claims = oauth.getValidatedIdTokenClaims(tokens)!;
@@ -246,8 +254,9 @@ const readIdentity = async (
 	);
 	return {
 		id: claims.sub,
-		label: typeof user.email === "string" && user.email_verified === true
-			? user.email
-			: claims.sub,
+		label:
+			typeof user.email === "string" && user.email_verified === true
+				? user.email
+				: claims.sub,
 	};
 };

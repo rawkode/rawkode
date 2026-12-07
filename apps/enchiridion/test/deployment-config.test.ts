@@ -38,11 +38,11 @@ test("retained deployment credentials preserve the opaque wrapper", () => {
 test("retained deployment credentials reject another secret or store", () => {
 	const prior = fixture();
 	assert.throws(() =>
-		retainedSecretValue(prior as ResourceState, "another-secret")
+		retainedSecretValue(prior as ResourceState, "another-secret"),
 	);
 	prior.props.store.storeId = "other-store";
 	assert.throws(() =>
-		retainedSecretValue(prior as ResourceState, prior.props.name)
+		retainedSecretValue(prior as ResourceState, prior.props.name),
 	);
 });
 
@@ -58,6 +58,6 @@ test("retained deployment credentials reject malformed state without exposing it
 			error instanceof Error && !error.message.includes("test-only-secret"),
 	);
 	assert.throws(() =>
-		retainedSecretValue({} as ResourceState, prior.props.name)
+		retainedSecretValue({} as ResourceState, prior.props.name),
 	);
 });

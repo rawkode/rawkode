@@ -22,15 +22,18 @@ export const authenticate = async (
 	if (
 		!config.ACCESS_TEAM_DOMAIN ||
 		!/^[a-z0-9-]+\.cloudflareaccess\.com$/.test(config.ACCESS_TEAM_DOMAIN) ||
-		!config.ACCESS_AUDIENCE || !config.ADMIN_EMAILS
-	) return null;
+		!config.ACCESS_AUDIENCE ||
+		!config.ADMIN_EMAILS
+	)
+		return null;
 	const assertion = request.headers.get("Cf-Access-Jwt-Assertion");
 	if (!assertion) return null;
 	const issuer = `https://${config.ACCESS_TEAM_DOMAIN}`;
-	const keys = keySets.get(issuer) ?? createRemoteJWKSet(
-		new URL(`${issuer}/cdn-cgi/access/certs`),
-		{ timeoutDuration: 5000 },
-	);
+	const keys =
+		keySets.get(issuer) ??
+		createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`), {
+			timeoutDuration: 5000,
+		});
 	keySets.set(issuer, keys);
 	try {
 		const { payload } = await jwtVerify(assertion, keys, {
@@ -40,13 +43,16 @@ export const authenticate = async (
 			requiredClaims: ["sub", "email", "exp", "iat"],
 		});
 		const allowed = config.ADMIN_EMAILS.split(",").map((email) =>
-			email.trim().toLowerCase()
+			email.trim().toLowerCase(),
 		);
 		if (
-			typeof payload.email !== "string" || typeof payload.sub !== "string" ||
-			!payload.sub || payload.sub.length > 190 ||
+			typeof payload.email !== "string" ||
+			typeof payload.sub !== "string" ||
+			!payload.sub ||
+			payload.sub.length > 190 ||
 			!allowed.includes(payload.email.toLowerCase())
-		) return null;
+		)
+			return null;
 		return { ownerId: `access:${payload.sub}`, email: payload.email };
 	} catch {
 		return null;
@@ -54,6 +60,7 @@ export const authenticate = async (
 };
 
 export const sameOriginPost = (request: Request, origin: string): boolean =>
-	request.method === "POST" && new URL(request.url).origin === origin &&
+	request.method === "POST" &&
+	new URL(request.url).origin === origin &&
 	request.headers.get("Origin") === origin &&
 	!["cross-site", "none"].includes(request.headers.get("Sec-Fetch-Site") ?? "");

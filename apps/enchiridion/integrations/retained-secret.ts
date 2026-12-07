@@ -8,8 +8,11 @@ export const retainedSecretValue = (
 	name: string,
 ): Redacted.Redacted<string> => {
 	if (
-		prior.props?.name !== name || prior.attr?.secretName !== name ||
-		!prior.attr?.secretId || !prior.attr?.storeId || !prior.attr?.accountId ||
+		prior.props?.name !== name ||
+		prior.attr?.secretName !== name ||
+		!prior.attr?.secretId ||
+		!prior.attr?.storeId ||
+		!prior.attr?.accountId ||
 		prior.props.store?.storeId !== prior.attr.storeId ||
 		prior.props.store?.accountId !== prior.attr.accountId ||
 		!Redacted.isRedacted(prior.props.value)

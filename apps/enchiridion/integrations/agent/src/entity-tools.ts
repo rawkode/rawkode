@@ -15,18 +15,26 @@ const value = z.union([
 	z.array(z.number().finite()).max(32),
 	z.array(z.boolean()).max(32),
 ]);
-const values = z.record(id, value).refine(
-	(input) => Object.keys(input).length <= 32,
-	"At most 32 field values",
-);
-const uniqueIds = z.array(id).min(1).max(16).refine(
-	(input) => new Set(input).size === input.length,
-	"IDs must be unique",
-);
-const outputValues = z.record(id, value).refine(
-	(input) => Object.keys(input).length <= 128,
-	"At most 128 returned field values",
-);
+const values = z
+	.record(id, value)
+	.refine(
+		(input) => Object.keys(input).length <= 32,
+		"At most 32 field values",
+	);
+const uniqueIds = z
+	.array(id)
+	.min(1)
+	.max(16)
+	.refine(
+		(input) => new Set(input).size === input.length,
+		"IDs must be unique",
+	);
+const outputValues = z
+	.record(id, value)
+	.refine(
+		(input) => Object.keys(input).length <= 128,
+		"At most 128 returned field values",
+	);
 const entity = z.object({
 	id,
 	label: z.string().max(2000),
@@ -36,36 +44,45 @@ const entity = z.object({
 	archived: z.boolean(),
 	values: outputValues,
 });
-const createInput = z.object({
-	label: z.string().trim().min(1).max(500),
-	tagIds: uniqueIds,
-	values: values.optional(),
-	aliases: z.array(z.string().trim().min(1).max(200)).max(16).optional(),
-}).strict();
+const createInput = z
+	.object({
+		label: z.string().trim().min(1).max(500),
+		tagIds: uniqueIds,
+		values: values.optional(),
+		aliases: z.array(z.string().trim().min(1).max(200)).max(16).optional(),
+	})
+	.strict();
 const readInput = z.object({ id }).strict();
-const updateInput = z.object({
-	id,
-	expectedRevision: z.number().int().min(1),
-	values,
-	clearFieldIds: z.array(id).max(32),
-}).strict().refine(
-	(input) => Object.keys(input.values).length + input.clearFieldIds.length > 0,
-	"Provide a field change",
-).refine(
-	(input) =>
-		input.clearFieldIds.every((key) => !Object.hasOwn(input.values, key)),
-	"Cannot set and clear the same field",
-);
+const updateInput = z
+	.object({
+		id,
+		expectedRevision: z.number().int().min(1),
+		values,
+		clearFieldIds: z.array(id).max(32),
+	})
+	.strict()
+	.refine(
+		(input) =>
+			Object.keys(input.values).length + input.clearFieldIds.length > 0,
+		"Provide a field change",
+	)
+	.refine(
+		(input) =>
+			input.clearFieldIds.every((key) => !Object.hasOwn(input.values, key)),
+		"Cannot set and clear the same field",
+	);
 const mutation = z.object({
 	ok: z.boolean(),
 	entity,
-	conflicts: z.array(
-		z.object({
-			entityId: id,
-			expectedRevision: z.number().int(),
-			actualRevision: z.number().int(),
-		}),
-	).max(16),
+	conflicts: z
+		.array(
+			z.object({
+				entityId: id,
+				expectedRevision: z.number().int(),
+				actualRevision: z.number().int(),
+			}),
+		)
+		.max(16),
 });
 const bounded = <T>(result: T): T => {
 	if (new TextEncoder().encode(JSON.stringify(result)).length > 20000) {
@@ -73,15 +90,13 @@ const bounded = <T>(result: T): T => {
 	}
 	return result;
 };
-export const createVoiceEntityTools = (
-	options: {
-		owner: string;
-		run<T>(
-			write: boolean,
-			action: (api: VoiceEntityApi) => Promise<T>,
-		): Promise<unknown>;
-	},
-) => {
+export const createVoiceEntityTools = (options: {
+	owner: string;
+	run<T>(
+		write: boolean,
+		action: (api: VoiceEntityApi) => Promise<T>,
+	): Promise<unknown>;
+}) => {
 	const provenance = {
 		actor: options.owner,
 		cause: "voice-entity-request",
@@ -103,7 +118,7 @@ export const createVoiceEntityTools = (
 					tagIds: [...parsed.tagIds].sort(),
 					values: Object.fromEntries(
 						Object.entries(parsed.values ?? {}).sort(([a], [b]) =>
-							a.localeCompare(b)
+							a.localeCompare(b),
 						),
 					),
 					aliases: [...(parsed.aliases ?? [])].sort(),
@@ -112,16 +127,18 @@ export const createVoiceEntityTools = (
 				return await options.run(true, (api) => {
 					let pending = creations.get(key);
 					if (!pending) {
-						pending = api.createEntity(normalized, provenance).then(
-							(result) => {
+						pending = api
+							.createEntity(normalized, provenance)
+							.then((result) => {
 								const saved = entity.parse(result);
 								if (
-									saved.label !== parsed.label || saved.archived ||
+									saved.label !== parsed.label ||
+									saved.archived ||
 									!parsed.tagIds.every((tag) => saved.tagIds.includes(tag))
-								) throw new Error("Created entity does not match request");
+								)
+									throw new Error("Created entity does not match request");
 								return bounded({ entity: saved });
-							},
-						);
+							});
 						creations.set(key, pending);
 					}
 					return pending;
@@ -161,9 +178,10 @@ export const createVoiceEntityTools = (
 					);
 					if (
 						result.entity.id !== parsed.id ||
-						result.ok && result.conflicts.length ||
-						!result.ok && !result.conflicts.length
-					) throw new Error("Invalid entity mutation receipt");
+						(result.ok && result.conflicts.length) ||
+						(!result.ok && !result.conflicts.length)
+					)
+						throw new Error("Invalid entity mutation receipt");
 					return bounded(result);
 				});
 			},

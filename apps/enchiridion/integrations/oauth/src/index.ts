@@ -51,6 +51,7 @@ export default {
 	},
 	scheduled: async (_event, env) => {
 		await env.DB.prepare("DELETE FROM oauth_sessions WHERE expires_at <= ?")
-			.bind(Date.now()).run();
+			.bind(Date.now())
+			.run();
 	},
 } satisfies ExportedHandler<OAuthEnv>;

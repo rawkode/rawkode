@@ -22,18 +22,20 @@ test("sparse pull request event has number and direct link without generic title
 	assert.equal(row?.number, 35);
 });
 test("issue comments preserve target title, comment excerpt and permalink", () => {
-	const row = normalizeGitHubActivity(event("IssueCommentEvent", {
-		action: "created",
-		issue: {
-			number: 35,
-			title: "Improve the day timeline",
-			pull_request: { url: "api" },
-		},
-		comment: {
-			body: "Looks good\n ship it",
-			html_url: "https://github.com/rawkode/rawkode/pull/35#issuecomment-1",
-		},
-	}));
+	const row = normalizeGitHubActivity(
+		event("IssueCommentEvent", {
+			action: "created",
+			issue: {
+				number: 35,
+				title: "Improve the day timeline",
+				pull_request: { url: "api" },
+			},
+			comment: {
+				body: "Looks good\n ship it",
+				html_url: "https://github.com/rawkode/rawkode/pull/35#issuecomment-1",
+			},
+		}),
+	);
 	assert.equal(row?.kind, "pullRequest");
 	assert.equal(row?.title, "Improve the day timeline");
 	assert.equal(row?.summary, "Looks good ship it");
@@ -69,10 +71,12 @@ test("push activity retains branch, commit message and commit link", () => {
 		event("PushEvent", {
 			ref: "refs/heads/main",
 			head: "abcdef1234567",
-			commits: [{
-				sha: "abcdef1234567",
-				message: "Fix calendar colors\n\nBody",
-			}],
+			commits: [
+				{
+					sha: "abcdef1234567",
+					message: "Fix calendar colors\n\nBody",
+				},
+			],
 		}),
 	);
 	assert.equal(row?.title, "Fix calendar colors");
@@ -95,7 +99,7 @@ test("missing title hydration is bounded, deduplicated across pages and failure 
 	}, 2);
 	const rows = await enrich(
 		[1, 1, 2, 3].map((number) =>
-			event("PullRequestEvent", { number, action: "opened" })
+			event("PullRequestEvent", { number, action: "opened" }),
 		),
 	);
 	assert.equal(paths.length, 2);

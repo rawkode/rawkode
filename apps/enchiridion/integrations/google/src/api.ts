@@ -6,9 +6,11 @@ import { CalendarError } from "./sync.ts";
 export const createCalendarAdminApi = (env: CalendarEnv, owner: string) => {
 	const listConnections = async () => {
 		using oauth = await connectOAuth(env.OAUTH, env.OAUTH_SERVICE_CREDENTIAL);
-		return (await oauth.listConnections()).filter((row) =>
-			row.ownerId === owner && row.providerId === "google" &&
-			row.status === "connected"
+		return (await oauth.listConnections()).filter(
+			(row) =>
+				row.ownerId === owner &&
+				row.providerId === "google" &&
+				row.status === "connected",
 		);
 	};
 	const account = async (id: string) => {
@@ -40,7 +42,7 @@ export const createCalendarAdminApi = (env: CalendarEnv, owner: string) => {
 		listEvents: async (id: string) => (await account(id)).listEvents(id, owner),
 		deleteAccount: async (id: string) => {
 			using oauth = await connectOAuth(env.OAUTH, env.OAUTH_SERVICE_CREDENTIAL);
-			if (!await oauth.getConnectionForCleanup(id, owner)) {
+			if (!(await oauth.getConnectionForCleanup(id, owner))) {
 				throw new CalendarError("This calendar connection is not authorized.");
 			}
 			await env.GOOGLE_ACCOUNTS.getByName(id).deleteAccount(id, owner);

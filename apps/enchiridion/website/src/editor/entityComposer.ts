@@ -118,7 +118,8 @@ export const selectedEntityMatch = (
 		!selection.$from.sameParent(selection.$to) ||
 		isExcludedTextblock(selection.$from.parent) ||
 		selectionHasExcludedContent(state, selection.from, selection.to)
-	) return null;
+	)
+		return null;
 	const displayText = state.doc.textBetween(
 		selection.from,
 		selection.to,
@@ -149,9 +150,8 @@ export const typedEntityMatch = (
 	if (!selection.empty || isExcludedTextblock(selection.$from.parent)) {
 		return null;
 	}
-	if (
-		selection.$from.marks().some((mark) => excludedMarks.has(mark.type.name))
-	) return null;
+	if (selection.$from.marks().some((mark) => excludedMarks.has(mark.type.name)))
+		return null;
 	const before = selection.$from.parent.textBetween(
 		0,
 		selection.$from.parentOffset,
@@ -168,7 +168,8 @@ export const typedEntityMatch = (
 		trigger === "#" &&
 		selection.$from.parent.type.name === "paragraph" &&
 		before === "# "
-	) return null;
+	)
+		return null;
 	const tokenText = `${trigger}${rawQuery}`;
 	return {
 		trigger,
@@ -195,25 +196,29 @@ const sameMatch = (
 	left: EntityComposerMatch | null,
 	right: EntityComposerMatch | null,
 ): boolean =>
-	left === right || (!!left && !!right &&
-		left.trigger === right.trigger && left.mode === right.mode &&
-		left.from === right.from && left.to === right.to &&
-		left.query === right.query && left.displayText === right.displayText);
+	left === right ||
+	(!!left &&
+		!!right &&
+		left.trigger === right.trigger &&
+		left.mode === right.mode &&
+		left.from === right.from &&
+		left.to === right.to &&
+		left.query === right.query &&
+		left.displayText === right.displayText);
 
 export const closeEntityComposer = (transaction: Transaction): Transaction =>
-	transaction.setMeta(
-		entityComposerKey,
-		{ type: "close" } satisfies EntityComposerMeta,
-	);
+	transaction.setMeta(entityComposerKey, {
+		type: "close",
+	} satisfies EntityComposerMeta);
 
 export const openEntityComposer = (
 	transaction: Transaction,
 	match: EntityComposerMatch,
 ): Transaction =>
-	transaction.setMeta(
-		entityComposerKey,
-		{ type: "open", match } satisfies EntityComposerMeta,
-	);
+	transaction.setMeta(entityComposerKey, {
+		type: "open",
+		match,
+	} satisfies EntityComposerMeta);
 
 /** Open from the touch action without inserting a trigger or moving the range. */
 export const openSelectedEntityComposer = (
@@ -236,9 +241,11 @@ export const reduceEntityComposer = (
 	if (previous?.mode === "selection") {
 		const mapped = mappedMatch(previous, transaction);
 		if (
-			mapped && newState.selection.from === mapped.from &&
+			mapped &&
+			newState.selection.from === mapped.from &&
 			newState.selection.to === mapped.to
-		) return selectedEntityMatch(newState);
+		)
+			return selectedEntityMatch(newState);
 	}
 	return typedEntityMatch(newState);
 };
@@ -264,9 +271,13 @@ export const EntityComposer = Extension.create<EntityComposerOptions>({
 				props: {
 					handleKeyDown: (view, event) => {
 						if (
-							event.key !== "#" || event.isComposing || event.metaKey ||
-							event.ctrlKey || event.altKey
-						) return false;
+							event.key !== "#" ||
+							event.isComposing ||
+							event.metaKey ||
+							event.ctrlKey ||
+							event.altKey
+						)
+							return false;
 						const match = selectedEntityMatch(view.state);
 						if (!match) return false;
 						view.dispatch(openEntityComposer(view.state.tr, match));

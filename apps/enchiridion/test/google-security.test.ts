@@ -100,12 +100,16 @@ test("Google cached APIs reject removed scopes before database access", async ()
 });
 
 test("Google cached events reject revoked grants and disconnected or different-provider connections", async () => {
-	for (
-		const connections of [[], [{
-			...connection,
-			status: "reconnect_required" as const,
-		}], [{ ...connection, providerId: "github" }]]
-	) {
+	for (const connections of [
+		[],
+		[
+			{
+				...connection,
+				status: "reconnect_required" as const,
+			},
+		],
+		[{ ...connection, providerId: "github" }],
+	]) {
 		const { api, reads } = createFixture(connections);
 		await assert.rejects(() => api.listEvents(connection.id), /not authorized/);
 		assert.equal(reads(), 0);

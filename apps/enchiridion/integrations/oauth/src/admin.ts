@@ -75,7 +75,8 @@ export const createAdminApi = (
 					row.client_secret,
 					row.scopes,
 					row.created_at,
-				).run();
+				)
+				.run();
 			return publicApp(row, env);
 		});
 	};
@@ -84,9 +85,10 @@ export const createAdminApi = (
 		return safeCall(() => queryConnections(env.DB, { ownerId: owner }));
 	};
 
-	const beginConnection = (
-		input: { appId: string; browserBindingHash: string },
-	) => {
+	const beginConnection = (input: {
+		appId: string;
+		browserBindingHash: string;
+	}) => {
 		return safeCall(async () => {
 			if (!input || !/^[a-f0-9]{64}$/.test(input.browserBindingHash)) {
 				throw new OAuthError("Invalid browser binding.");
@@ -122,7 +124,8 @@ export const createAdminApi = (
 					await createTokenVault(env).encrypt(verifier, `session:${stateId}`),
 					nonce,
 					Date.now() + 600_000,
-				).run();
+				)
+				.run();
 			return { authorizationUrl: url.toString(), stateId };
 		});
 	};
@@ -130,7 +133,9 @@ export const createAdminApi = (
 	const owns = async (id: string) => {
 		const row = await env.DB.prepare(
 			"SELECT id FROM oauth_connections WHERE id = ? AND owner_id = ?",
-		).bind(requireString(id, "connection ID"), owner).first();
+		)
+			.bind(requireString(id, "connection ID"), owner)
+			.first();
 		if (!row) throw new OAuthError("Connection not found.");
 	};
 
@@ -140,7 +145,9 @@ export const createAdminApi = (
 			// Deleting the row invalidates in-flight refresh writes and cascades all consumer grants.
 			await env.DB.prepare(
 				"DELETE FROM oauth_connections WHERE id = ? AND owner_id = ?",
-			).bind(connectionId, owner).run();
+			)
+				.bind(connectionId, owner)
+				.run();
 		});
 	};
 
@@ -153,7 +160,8 @@ export const createAdminApi = (
 			await env.DB.prepare(
 				"INSERT OR IGNORE INTO oauth_service_grants (connection_id, service_id, created_at) SELECT id, ?, ? FROM oauth_connections WHERE id = ? AND owner_id = ?",
 			)
-				.bind(serviceId, Date.now(), connectionId, owner).run();
+				.bind(serviceId, Date.now(), connectionId, owner)
+				.run();
 		});
 	};
 
@@ -162,7 +170,9 @@ export const createAdminApi = (
 			await owns(connectionId);
 			await env.DB.prepare(
 				"DELETE FROM oauth_service_grants WHERE connection_id = ? AND service_id = ?",
-			).bind(connectionId, requireString(serviceId, "service ID")).run();
+			)
+				.bind(connectionId, requireString(serviceId, "service ID"))
+				.run();
 		});
 	};
 	return {

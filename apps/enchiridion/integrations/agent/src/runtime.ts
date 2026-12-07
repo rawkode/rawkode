@@ -88,8 +88,9 @@ export const createOwnerVoiceRuntime = (
 		if (path === "/api/voice/chat") {
 			if (
 				request.headers.get("Content-Type")?.split(";")[0].trim() !==
-					"application/json"
-			) return json({ error: "Use application/json" }, 415);
+				"application/json"
+			)
+				return json({ error: "Use application/json" }, 415);
 			let input: ChatInput;
 			try {
 				input = await readChatInput(request);
@@ -97,11 +98,15 @@ export const createOwnerVoiceRuntime = (
 				return json({ error: "Invalid chat input" }, 400);
 			}
 			if (!dependencies.chat) return json({ error: "Chat unavailable" }, 503);
-			const now = Date.now(), lease = crypto.randomUUID();
+			const now = Date.now(),
+				lease = crypto.randomUUID();
 			const allowed = await storage.transaction(async (tx) => {
-				const state = await tx.get<
-					{ until: number; lease: string; window: number; count: number }
-				>("chat-rate");
+				const state = await tx.get<{
+					until: number;
+					lease: string;
+					window: number;
+					count: number;
+				}>("chat-rate");
 				if (state && state.until > now) return false;
 				const fresh = !state || now - state.window >= 3600000;
 				if (!fresh && state.count >= 30) return false;
@@ -114,33 +119,40 @@ export const createOwnerVoiceRuntime = (
 				return true;
 			});
 			if (!allowed) {
-				return json({
-					error:
-						"Chat is busy or its hourly limit was reached. No new request was started.",
-				}, 429);
+				return json(
+					{
+						error:
+							"Chat is busy or its hourly limit was reached. No new request was started.",
+					},
+					429,
+				);
 			}
 			let completed = false;
 			try {
 				const result = json({
-					text: await runChat(
-						input,
-						request.signal,
-						(delegation, body) => dependencies.chat!(delegation, body, request),
+					text: await runChat(input, request.signal, (delegation, body) =>
+						dependencies.chat!(delegation, body, request),
 					),
 				});
 				completed = true;
 				return result;
 			} catch {
 				// The owner must see uncertainty, not an invitation to replay a possible write.
-				return json({
-					error:
-						"Chat did not finish. Changes may have completed; check your data before sending the request again.",
-				}, 503);
+				return json(
+					{
+						error:
+							"Chat did not finish. Changes may have completed; check your data before sending the request again.",
+					},
+					503,
+				);
 			} finally {
 				await storage.transaction(async (tx) => {
-					const state = await tx.get<
-						{ until: number; lease: string; window: number; count: number }
-					>("chat-rate");
+					const state = await tx.get<{
+						until: number;
+						lease: string;
+						window: number;
+						count: number;
+					}>("chat-rate");
 					if (completed && state?.lease === lease) {
 						await tx.put("chat-rate", { ...state, until: 0 });
 					}
@@ -164,11 +176,15 @@ export const createOwnerVoiceRuntime = (
 			}
 			if (input instanceof Response) return input;
 			if (
-				!input || typeof input !== "object" || Array.isArray(input) ||
-				Object.keys(input).some((key) =>
-					!["requestID", "acknowledgeUnconfirmedSession"].includes(key)
+				!input ||
+				typeof input !== "object" ||
+				Array.isArray(input) ||
+				Object.keys(input).some(
+					(key) =>
+						!["requestID", "acknowledgeUnconfirmedSession"].includes(key),
 				) ||
-				!("requestID" in input) || typeof input.requestID !== "string" ||
+				!("requestID" in input) ||
+				typeof input.requestID !== "string" ||
 				!("acknowledgeUnconfirmedSession" in input) ||
 				input.acknowledgeUnconfirmedSession !== true
 			) {
@@ -179,10 +195,15 @@ export const createOwnerVoiceRuntime = (
 				input.requestID,
 				true,
 			);
-			return recovered ? json({ receipts: await ledger.receipts() }) : json({
-				error:
-					"Only an expired unknown attempt without a session can be recovered",
-			}, 409);
+			return recovered
+				? json({ receipts: await ledger.receipts() })
+				: json(
+						{
+							error:
+								"Only an expired unknown attempt without a session can be recovered",
+						},
+						409,
+					);
 		}
 		if (path === "/api/voice/sessions") {
 			return fetchVoiceSession(request, env, {
@@ -202,14 +223,14 @@ export const createOwnerVoiceRuntime = (
 		} catch {
 			return json({ error: "Invalid session" }, 400);
 		}
-		const receipt = (await ledger.receipts()).find((row) =>
-			row.sessionID === sessionID
+		const receipt = (await ledger.receipts()).find(
+			(row) => row.sessionID === sessionID,
 		);
 		if (!receipt) return json({ error: "Not found" }, 404);
 		if (match[2] === "end") {
 			return closeOwnedVoiceSession(ledger, sessionID, env, dependencies.fetch);
 		}
-		if (!await active(sessionID)) {
+		if (!(await active(sessionID))) {
 			return json({ error: "Session is not active" }, 403);
 		}
 		if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
@@ -219,19 +240,28 @@ export const createOwnerVoiceRuntime = (
 			const input = await readSmallJSON(request);
 			if (input instanceof Response) return input;
 			if (
-				!input || typeof input !== "object" || Array.isArray(input) ||
+				!input ||
+				typeof input !== "object" ||
+				Array.isArray(input) ||
 				Object.keys(input).some((key) => !["date", "timeZone"].includes(key)) ||
-				!("date" in input) || typeof input.date !== "string" ||
-				!("timeZone" in input) || typeof input.timeZone !== "string"
-			) return json({ error: "Invalid request" }, 400);
+				!("date" in input) ||
+				typeof input.date !== "string" ||
+				!("timeZone" in input) ||
+				typeof input.timeZone !== "string"
+			)
+				return json({ error: "Invalid request" }, 400);
 			const readDay = await createApiDayReader(request, env, env.API, {
 				authenticate: verify,
 			});
-			const day = await readDay(identity.ownerId, {
-				date: input.date,
-				timeZone: input.timeZone,
-			}, request.signal);
-			if (!await active(sessionID)) {
+			const day = await readDay(
+				identity.ownerId,
+				{
+					date: input.date,
+					timeZone: input.timeZone,
+				},
+				request.signal,
+			);
+			if (!(await active(sessionID))) {
 				return json({ error: "Session is not active" }, 403);
 			}
 			return json(day);
@@ -249,8 +279,8 @@ export const closeOwnedVoiceSession = async (
 	env: VoiceEnv,
 	upstreamFetch: typeof fetch = fetch,
 ): Promise<Response> => {
-	const receipt = (await ledger.receipts()).find((row) =>
-		row.sessionID === sessionID
+	const receipt = (await ledger.receipts()).find(
+		(row) => row.sessionID === sessionID,
 	);
 	if (!receipt) return json({ error: "Not found" }, 404);
 
@@ -259,9 +289,9 @@ export const closeOwnedVoiceSession = async (
 	if (!key) return json({ error: "Voice is not configured" }, 503);
 	try {
 		const response = await upstreamFetch(
-			`https://api.openai.com/v1/live/sessions/${
-				encodeURIComponent(sessionID)
-			}/hangup`,
+			`https://api.openai.com/v1/live/sessions/${encodeURIComponent(
+				sessionID,
+			)}/hangup`,
 			{
 				method: "POST",
 				redirect: "manual",
@@ -277,8 +307,11 @@ export const closeOwnedVoiceSession = async (
 		});
 		return json({ state: "closed" });
 	} catch {
-		return json({
-			error: "Session end is not confirmed. Try ending again.",
-		}, 502);
+		return json(
+			{
+				error: "Session end is not confirmed. Try ending again.",
+			},
+			502,
+		);
 	}
 };

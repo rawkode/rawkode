@@ -23,24 +23,24 @@ export const eventDocumentId = (
 	eventId: string,
 	recurringEventId = eventId,
 ): string =>
-	`event:${safePart(connectionId)}:${safePart(calendarId)}:${
-		safePart(recurringEventId)
-	}:${safePart(eventId)}`;
+	`event:${safePart(connectionId)}:${safePart(calendarId)}:${safePart(
+		recurringEventId,
+	)}:${safePart(eventId)}`;
 
 export const eventSeriesDocumentId = (
 	connectionId: string,
 	calendarId: string,
 	recurringEventId: string,
 ): string =>
-	`event-series:${safePart(connectionId)}:${safePart(calendarId)}:${
-		safePart(recurringEventId)
-	}`;
+	`event-series:${safePart(connectionId)}:${safePart(calendarId)}:${safePart(
+		recurringEventId,
+	)}`;
 
 export const eventSeriesDocumentPrefix = (
 	connectionId: string,
 	calendarId: string,
 	recurringEventId: string,
 ): string =>
-	`event:${safePart(connectionId)}:${safePart(calendarId)}:${
-		safePart(recurringEventId)
-	}:`;
+	`event:${safePart(connectionId)}:${safePart(calendarId)}:${safePart(
+		recurringEventId,
+	)}:`;

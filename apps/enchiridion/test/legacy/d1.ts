@@ -8,11 +8,14 @@ export const testDatabase = async (migration: string) => {
 	const source = new URL(migration, import.meta.url);
 	const files = (await stat(source)).isDirectory()
 		? (await readdir(source, { withFileTypes: true }))
-			.filter((entry) => entry.isDirectory() && /^\d{14}_/.test(entry.name))
-			.map((entry) =>
-				new URL(`${source.href.replace(/\/$/, "")}/${entry.name}/migration.sql`)
-			)
-			.sort((left, right) => left.href.localeCompare(right.href))
+				.filter((entry) => entry.isDirectory() && /^\d{14}_/.test(entry.name))
+				.map(
+					(entry) =>
+						new URL(
+							`${source.href.replace(/\/$/, "")}/${entry.name}/migration.sql`,
+						),
+				)
+				.sort((left, right) => left.href.localeCompare(right.href))
 		: [source];
 	try {
 		if (files.length === 0) throw new Error("No Drizzle migrations found");
@@ -36,7 +39,7 @@ export const testDatabase = async (migration: string) => {
 		bind: (...params: SQLInputValue[]) => statement(sql, params),
 		first: (column?: string) => {
 			const row = database.prepare(sql).get(...values) ?? null;
-			return Promise.resolve(column ? row?.[column] ?? null : row);
+			return Promise.resolve(column ? (row?.[column] ?? null) : row);
 		},
 		all: () =>
 			Promise.resolve({

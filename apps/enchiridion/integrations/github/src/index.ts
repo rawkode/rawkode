@@ -26,8 +26,10 @@ import {
 export { GitHubInstallation } from "./installation.ts";
 
 // Prototype methods are required by Cloudflare RPC; implementation stays functional.
-export class GitHubAdminApi extends RpcTarget
-	implements GitHubApi, GitHubActivityApi {
+export class GitHubAdminApi
+	extends RpcTarget
+	implements GitHubApi, GitHubActivityApi
+{
 	readonly #api: GitHubApi & GitHubActivityApi;
 	readonly #env: GitHubEnv;
 	readonly #ownerId: string;
@@ -65,9 +67,9 @@ export class GitHubAdminApi extends RpcTarget
 			const state = await beginInstallation(this.#env.DB, this.#ownerId);
 			return {
 				state,
-				url: `https://github.com/apps/${
-					encodeURIComponent(this.#env.GITHUB_APP_SLUG)
-				}/installations/new?state=${state}`,
+				url: `https://github.com/apps/${encodeURIComponent(
+					this.#env.GITHUB_APP_SLUG,
+				)}/installations/new?state=${state}`,
 			};
 		} catch (error) {
 			console.error("GitHub App setup failed", {
@@ -111,8 +113,9 @@ export class GitHubAdminApi extends RpcTarget
 				targetType,
 			});
 			stage = "start-mirror";
-			await this.#env.GITHUB_INSTALLATIONS.getByName(identity.installationId)
-				.claim(identity);
+			await this.#env.GITHUB_INSTALLATIONS.getByName(
+				identity.installationId,
+			).claim(identity);
 			return identity;
 		} catch (error) {
 			console.error("GitHub App setup failed", {
@@ -161,19 +164,18 @@ export default {
 				await env.GITHUB_WEBHOOK_SECRET.get(),
 			);
 			const installation = verified.payload.installation;
-			const id = installation && typeof installation === "object" &&
-					!Array.isArray(installation)
-				? String((installation as Record<string, unknown>).id)
-				: "";
+			const id =
+				installation &&
+				typeof installation === "object" &&
+				!Array.isArray(installation)
+					? String((installation as Record<string, unknown>).id)
+					: "";
 			if (!id) return new Response("Accepted", { status: 202 });
 			const owner = await installationOwner(env.DB, id);
 			if (!owner) return new Response("Accepted", { status: 202 });
-			const result = await env.GITHUB_INSTALLATIONS.getByName(id)
-				.receiveWebhook(
-					verified.deliveryId,
-					verified.event,
-					verified.payload,
-				);
+			const result = await env.GITHUB_INSTALLATIONS.getByName(
+				id,
+			).receiveWebhook(verified.deliveryId, verified.event, verified.payload);
 			if (verified.event === "installation") {
 				const action = String(verified.payload.action ?? "");
 				if (["deleted", "suspend", "unsuspend"].includes(action)) {
@@ -183,8 +185,8 @@ export default {
 						action === "suspend"
 							? "suspended"
 							: action === "unsuspend"
-							? "active"
-							: "deleted",
+								? "active"
+								: "deleted",
 					);
 				}
 			}

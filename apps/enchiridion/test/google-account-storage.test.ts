@@ -23,14 +23,14 @@ const migrationEntries = (await readdir(migrationRoot, { withFileTypes: true }))
 	.sort((left, right) => left.name.localeCompare(right.name));
 const allMigrationConfig = {
 	migrations: Object.fromEntries(
-		await Promise.all(migrationEntries.map(async (
-			entry,
-		) => [
-			entry.name,
-			await Bun.file(
-				new URL(`${entry.name}/migration.sql`, migrationRoot),
-			).text(),
-		])),
+		await Promise.all(
+			migrationEntries.map(async (entry) => [
+				entry.name,
+				await Bun.file(
+					new URL(`${entry.name}/migration.sql`, migrationRoot),
+				).text(),
+			]),
+		),
 	),
 };
 
@@ -87,29 +87,20 @@ test("account SQLite migrations are idempotent and record batches roll back atom
 			sqlite.prepare("SELECT count(*) AS count FROM __drizzle_migrations").get()
 				?.count,
 		).toBe(1);
-		await db.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)").bind(
-			"account",
-			"contacts",
-			"one",
-			'{"name":"First"}',
-			0,
-		).run();
-		await expect(db.batch([
-			db.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)").bind(
-				"account",
-				"contacts",
-				"two",
-				"{}",
-				0,
-			),
-			db.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)").bind(
-				"account",
-				"contacts",
-				"invalid",
-				"invalid JSON",
-				0,
-			),
-		])).rejects.toThrow();
+		await db
+			.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)")
+			.bind("account", "contacts", "one", '{"name":"First"}', 0)
+			.run();
+		await expect(
+			db.batch([
+				db
+					.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)")
+					.bind("account", "contacts", "two", "{}", 0),
+				db
+					.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)")
+					.bind("account", "contacts", "invalid", "invalid JSON", 0),
+			]),
+		).rejects.toThrow();
 		expect(
 			(await db.prepare("SELECT resource_id FROM google_records").all())
 				.results,
@@ -126,15 +117,18 @@ test("account deletion clears all personal data and fences stale writes, alarms 
 		const account = accountStorage(storage);
 		await account.coordinator.put("connection", "account");
 		await account.coordinator.setAlarm(Date.now() + 1000);
-		await account.db.prepare(
-			"INSERT INTO google_records VALUES (?, ?, ?, ?, ?)",
-		).bind("account", "contacts", "one", "{}", 0).run();
-		await account.db.prepare(
-			"INSERT INTO gmail_watches(connection_id,email,expiration,history_id,renewed_at) VALUES ('account','person@example.test',1,'1',1)",
-		).run();
-		const staleWrite = account.db.prepare(
-			"INSERT INTO google_records VALUES (?, ?, ?, ?, ?)",
-		).bind("account", "contacts", "late", "{}", 0);
+		await account.db
+			.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)")
+			.bind("account", "contacts", "one", "{}", 0)
+			.run();
+		await account.db
+			.prepare(
+				"INSERT INTO gmail_watches(connection_id,email,expiration,history_id,renewed_at) VALUES ('account','person@example.test',1,'1',1)",
+			)
+			.run();
+		const staleWrite = account.db
+			.prepare("INSERT INTO google_records VALUES (?, ?, ?, ?, ?)")
+			.bind("account", "contacts", "late", "{}", 0);
 		await account.remove(1);
 		await account.remove();
 		expect(
@@ -156,8 +150,9 @@ test("account deletion clears all personal data and fences stale writes, alarms 
 		expect(restarted.deleted()).toBe(true);
 		expect(() => restarted.assertActive()).toThrow("deleted");
 		expect(await restarted.coordinator.get("connection")).toBeUndefined();
-		await expect(restarted.db.prepare("SELECT * FROM google_records").all())
-			.rejects.toThrow("deleted");
+		await expect(
+			restarted.db.prepare("SELECT * FROM google_records").all(),
+		).rejects.toThrow("deleted");
 		expect(() => restarted.revive(1)).toThrow("deleted");
 		restarted.revive(2);
 		expect(restarted.deleted()).toBe(false);
@@ -173,28 +168,34 @@ test("account removal durably stages contact tombstones before personal data is 
 		migrateAccount(storage, allMigrationConfig);
 		const account = accountStorage(storage);
 		await account.coordinator.put("connection", "account");
-		await account.db.prepare(
-			`INSERT INTO google_records
+		await account.db
+			.prepare(
+				`INSERT INTO google_records
 		   (connection_id,collection,resource_id,data,deleted,source_revision)
 		   VALUES ('account','contacts','person','{}',0,'active:person')`,
-		).run();
+			)
+			.run();
 		await account.beginRemoval({
 			connectionId: "account",
 			ownerId: "owner",
 			grantVersion: 3,
 		});
-		const staged = sqlite.prepare(
-			"SELECT resource_id,source_revision,deleted FROM entity_projection_outbox",
-		).get();
+		const staged = sqlite
+			.prepare(
+				"SELECT resource_id,source_revision,deleted FROM entity_projection_outbox",
+			)
+			.get();
 		expect(staged).toEqual({
 			resource_id: "person",
 			source_revision: "deleted:active:person",
 			deleted: 1,
 		});
 		expect(
-			sqlite.prepare(
-				"SELECT deleted FROM google_records WHERE resource_id='person'",
-			).get()?.deleted,
+			sqlite
+				.prepare(
+					"SELECT deleted FROM google_records WHERE resource_id='person'",
+				)
+				.get()?.deleted,
 		).toBe(1);
 
 		const restarted = accountStorage(storage);
@@ -233,28 +234,30 @@ test("legacy baseline adoption preserves contacts and deletion fence without rep
 		seedLegacy(sqlite);
 		migrateAccount(storage, migrationConfig);
 		migrateAccount(storage, migrationConfig);
-		expect(sqlite.prepare("SELECT count(*) AS n FROM google_records").get()?.n)
-			.toBe(1);
-		expect(accountStorage(storage).deleted()).toBe(true);
-		expect(sqlite.prepare("SELECT name FROM __drizzle_migrations").get()?.name)
-			.toBe(initialId);
 		expect(
-			sqlite.prepare(
-				"SELECT name FROM sqlite_master WHERE name='__account_migrations'",
-			).get(),
+			sqlite.prepare("SELECT count(*) AS n FROM google_records").get()?.n,
+		).toBe(1);
+		expect(accountStorage(storage).deleted()).toBe(true);
+		expect(
+			sqlite.prepare("SELECT name FROM __drizzle_migrations").get()?.name,
+		).toBe(initialId);
+		expect(
+			sqlite
+				.prepare(
+					"SELECT name FROM sqlite_master WHERE name='__account_migrations'",
+				)
+				.get(),
 		).toBeUndefined();
 	} finally {
 		sqlite.close();
 	}
 });
 test("legacy adoption refuses unknown journals and divergent schemas without altering data", () => {
-	for (
-		const change of [
-			"UPDATE __account_migrations SET id='unknown'",
-			"ALTER TABLE google_records ADD COLUMN unexpected TEXT",
-			"CREATE TABLE unexpected (id TEXT)",
-		]
-	) {
+	for (const change of [
+		"UPDATE __account_migrations SET id='unknown'",
+		"ALTER TABLE google_records ADD COLUMN unexpected TEXT",
+		"CREATE TABLE unexpected (id TEXT)",
+	]) {
 		const { sqlite, storage } = storageFixture();
 		try {
 			seedLegacy(sqlite);
@@ -264,9 +267,11 @@ test("legacy adoption refuses unknown journals and divergent schemas without alt
 				sqlite.prepare("SELECT count(*) AS n FROM google_records").get()?.n,
 			).toBe(1);
 			expect(
-				sqlite.prepare(
-					"SELECT name FROM sqlite_master WHERE name='__drizzle_migrations'",
-				).get(),
+				sqlite
+					.prepare(
+						"SELECT name FROM sqlite_master WHERE name='__drizzle_migrations'",
+					)
+					.get(),
 			).toBeUndefined();
 		} finally {
 			sqlite.close();
@@ -284,16 +289,20 @@ test("failed upgrade rolls legacy adoption back with account data intact", () =>
 					...migrationConfig.migrations,
 					"20260911101158_invalid": "NOT VALID SQL",
 				},
-			})
+			}),
 		).toThrow();
-		expect(sqlite.prepare("SELECT id FROM __account_migrations").get()?.id)
-			.toBe(initialId);
-		expect(sqlite.prepare("SELECT count(*) AS n FROM google_records").get()?.n)
-			.toBe(1);
 		expect(
-			sqlite.prepare(
-				"SELECT name FROM sqlite_master WHERE name='__drizzle_migrations'",
-			).get(),
+			sqlite.prepare("SELECT id FROM __account_migrations").get()?.id,
+		).toBe(initialId);
+		expect(
+			sqlite.prepare("SELECT count(*) AS n FROM google_records").get()?.n,
+		).toBe(1);
+		expect(
+			sqlite
+				.prepare(
+					"SELECT name FROM sqlite_master WHERE name='__drizzle_migrations'",
+				)
+				.get(),
 		).toBeUndefined();
 	} finally {
 		sqlite.close();

@@ -8,9 +8,12 @@ import {
 } from "../../../website/src/lib/auth.ts";
 
 export type VoiceDevice = "iphone" | "carplay" | "mac";
-export type SessionOutcome = { state: "created"; sessionID: string } | {
-	state: "unknown";
-} | { state: "rejected" };
+export type SessionOutcome =
+	| { state: "created"; sessionID: string }
+	| {
+			state: "unknown";
+	  }
+	| { state: "rejected" };
 /** Production implementation must atomically reserve quota/idempotency for this
  * authenticated owner, then durably retain created/unknown outcomes. */
 export interface SessionPermit {
@@ -85,7 +88,7 @@ const readJSON = async (
 };
 const object = (value: unknown): Record<string, unknown> =>
 	value && typeof value === "object" && !Array.isArray(value)
-		? value as Record<string, unknown>
+		? (value as Record<string, unknown>)
 		: {};
 
 /** Route only through the existing trusted Access gateway.
@@ -105,7 +108,7 @@ export const fetchVoiceSession = async (
 		return json({ error: "Forbidden" }, 403);
 	}
 	const identity = await withinVoiceDeadline(() =>
-		(dependencies.authenticate ?? authenticate)(request, env)
+		(dependencies.authenticate ?? authenticate)(request, env),
 	);
 	if (!identity) return json({ error: "Unauthorized" }, 401);
 	if (!request.headers.get("Content-Type")?.startsWith("application/json")) {
@@ -120,9 +123,10 @@ export const fetchVoiceSession = async (
 	const { sdp, device, requestID, timeZone = "UTC" } = input;
 	let history: ReturnType<typeof parseChatInput>["history"];
 	try {
-		history =
-			parseChatInput({ message: "resume", history: input.history ?? [] })
-				.history;
+		history = parseChatInput({
+			message: "resume",
+			history: input.history ?? [],
+		}).history;
 		if (history.reduce((size, row) => size + row.content.length, 0) > 12000) {
 			throw new Error("History too large");
 		}
@@ -131,21 +135,28 @@ export const fetchVoiceSession = async (
 	}
 	try {
 		if (
-			typeof timeZone !== "string" || timeZone.length > 100 ||
+			typeof timeZone !== "string" ||
+			timeZone.length > 100 ||
 			/^[+-]/.test(timeZone)
-		) throw new Error();
+		)
+			throw new Error();
 		new Intl.DateTimeFormat("en", { timeZone });
 	} catch {
 		return json({ error: "Invalid time zone" }, 400);
 	}
 	if (
-		Object.keys(input).some((key) =>
-			!["sdp", "device", "requestID", "timeZone", "history"].includes(key)
+		Object.keys(input).some(
+			(key) =>
+				!["sdp", "device", "requestID", "timeZone", "history"].includes(key),
 		) ||
-		typeof sdp !== "string" || !sdp.startsWith("v=0") || sdp.length > 60_000 ||
+		typeof sdp !== "string" ||
+		!sdp.startsWith("v=0") ||
+		sdp.length > 60_000 ||
 		!["iphone", "carplay", "mac"].includes(String(device)) ||
-		typeof requestID !== "string" || !/^[a-zA-Z0-9_-]{16,80}$/.test(requestID)
-	) return json({ error: "Invalid request" }, 400);
+		typeof requestID !== "string" ||
+		!/^[a-zA-Z0-9_-]{16,80}$/.test(requestID)
+	)
+		return json({ error: "Invalid request" }, 400);
 	const key = await withinVoiceDeadline(() => env.OPENAI_API_KEY.get());
 	if (!key) return json({ error: "Voice is not configured" }, 503);
 	const permit = await dependencies.reserve(
@@ -153,7 +164,7 @@ export const fetchVoiceSession = async (
 		requestID,
 		device as VoiceDevice,
 	);
-	if (!permit || !await permit.isCurrent()) {
+	if (!permit || !(await permit.isCurrent())) {
 		return json({ error: "Voice session is not permitted" }, 403);
 	}
 	let createdSessionID: string | undefined;
@@ -174,15 +185,18 @@ export const fetchVoiceSession = async (
 						model: "gpt-live-1",
 						...(history.length
 							? {
-								input: history.map((row) => ({
-									type: "message",
-									role: row.role,
-									content: [{
-										type: row.role === "user" ? "input_text" : "output_text",
-										text: row.content,
-									}],
-								})),
-							}
+									input: history.map((row) => ({
+										type: "message",
+										role: row.role,
+										content: [
+											{
+												type:
+													row.role === "user" ? "input_text" : "output_text",
+												text: row.content,
+											},
+										],
+									})),
+								}
 							: {}),
 						store: false,
 						delegation: { type: "client" },
@@ -226,10 +240,13 @@ export const fetchVoiceSession = async (
 			if (explicitRejection) {
 				await permit.record({ state: "rejected" });
 				receiptRecorded = true;
-				return json({
-					error:
-						"Voice service rejected the connection. Please check the service configuration.",
-				}, 502);
+				return json(
+					{
+						error:
+							"Voice service rejected the connection. Please check the service configuration.",
+					},
+					502,
+				);
 			}
 			throw new Error("Provider failed");
 		}
@@ -237,9 +254,11 @@ export const fetchVoiceSession = async (
 		const session = object(result.session),
 			transport = object(result.transport);
 		if (
-			typeof session.id !== "string" || !session.id ||
+			typeof session.id !== "string" ||
+			!session.id ||
 			session.id.length > 256
-		) throw new Error("Invalid response");
+		)
+			throw new Error("Invalid response");
 		createdSessionID = session.id;
 		if (typeof transport.sdp !== "string" || !transport.sdp.startsWith("v=0")) {
 			throw new Error("Invalid response");
@@ -253,26 +272,34 @@ export const fetchVoiceSession = async (
 			request,
 			{ timeZone: timeZone as string, history },
 		);
-		if (!await permit.isCurrent()) {
+		if (!(await permit.isCurrent())) {
 			return json({ error: "Voice session permission changed" }, 403);
 		}
-		return json({
-			session: { id: session.id },
-			transport: { type: "webrtc", sdp: transport.sdp },
-		}, 201);
+		return json(
+			{
+				session: { id: session.id },
+				transport: { type: "webrtc", sdp: transport.sdp },
+			},
+			201,
+		);
 	} catch {
 		// Creation may have reached the provider. Never automatically retry or
 		// release the reservation as if nothing happened.
 		if (!receiptRecorded) {
-			await permit.record(
-				createdSessionID
-					? { state: "created", sessionID: createdSessionID }
-					: { state: "unknown" },
-			).catch(() => {});
+			await permit
+				.record(
+					createdSessionID
+						? { state: "created", sessionID: createdSessionID }
+						: { state: "unknown" },
+				)
+				.catch(() => {});
 		}
-		return json({
-			error:
-				"Voice session could not be confirmed. Do not automatically retry.",
-		}, 502);
+		return json(
+			{
+				error:
+					"Voice session could not be confirmed. Do not automatically retry.",
+			},
+			502,
+		);
 	}
 };

@@ -54,17 +54,20 @@ export const listConnections = async (
 	db: D1Database,
 	filter: { ownerId: string } | { serviceId: string },
 ): Promise<Connection[]> => {
-	const where = "ownerId" in filter
-		? "c.owner_id = ?"
-		: "EXISTS (SELECT 1 FROM oauth_service_grants g WHERE g.connection_id = c.id AND g.service_id = ?)";
+	const where =
+		"ownerId" in filter
+			? "c.owner_id = ?"
+			: "EXISTS (SELECT 1 FROM oauth_service_grants g WHERE g.connection_id = c.id AND g.service_id = ?)";
 	const value = "ownerId" in filter ? filter.ownerId : filter.serviceId;
-	const { results } = await db.prepare(
-		`SELECT c.id, c.app_id, c.owner_id, c.account_id, c.account_label, c.scopes,
+	const { results } = await db
+		.prepare(
+			`SELECT c.id, c.app_id, c.owner_id, c.account_id, c.account_label, c.scopes,
     c.grant_version,
     c.status, c.expires_at, c.created_at, a.name AS app_name, a.provider_id,
     (SELECT json_group_array(g.service_id) FROM oauth_service_grants g WHERE g.connection_id = c.id) AS services
     FROM oauth_connections c JOIN oauth_apps a ON a.id = c.app_id WHERE ${where} ORDER BY c.created_at DESC, c.id`,
-	).bind(value)
+		)
+		.bind(value)
 		.all<
 			ConnectionRow & {
 				app_name: string;

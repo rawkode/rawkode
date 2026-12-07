@@ -41,28 +41,26 @@ const value = z.object({
 	booleans: z.array(z.boolean()).max(64).nullable(),
 });
 export const graphReadInputs = {
-	search: z.object({
-		query: z.string().trim().min(1).max(200),
-		rootId: id.optional(),
-	}).strict(),
+	search: z
+		.object({
+			query: z.string().trim().min(1).max(200),
+			rootId: id.optional(),
+		})
+		.strict(),
 	entity: z.object({ id }).strict(),
 	tags: z.object({ query: z.string().max(200) }).strict(),
 	tag: z.object({ id }).strict(),
-	note: z.object({ id: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,127}$/) })
+	note: z
+		.object({ id: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,127}$/) })
 		.strict(),
 };
 export type GraphReadKind = keyof typeof graphReadInputs;
 export const graphReadQueries = {
-	search:
-		`query VoiceGraphSearch($query: String!, $rootId: ID) { me { id entities(query: $query, rootId: $rootId, limit: 21) { id label rootId bodyDocumentId tagIds } } }`,
-	entity:
-		`query VoiceGraphEntity($id: ID!) { me { id entity(id: $id) { id label bodyDocumentId tagIds revision archived values { fieldId text number boolean strings numbers booleans } } } }`,
-	tags:
-		`query VoiceGraphTags { me { id supertags { id name rootId parentId archived } } }`,
-	tag:
-		`query VoiceGraphTag($id: ID!) { me { id supertag(id: $id) { tag { id name rootId parentId archived } fields { id key label type cardinality originTagId inherited } } } }`,
-	note:
-		`query VoiceGraphNote($id: ID!) { me { id document(id: $id) { id revision updatedAt note } } }`,
+	search: `query VoiceGraphSearch($query: String!, $rootId: ID) { me { id entities(query: $query, rootId: $rootId, limit: 21) { id label rootId bodyDocumentId tagIds } } }`,
+	entity: `query VoiceGraphEntity($id: ID!) { me { id entity(id: $id) { id label bodyDocumentId tagIds revision archived values { fieldId text number boolean strings numbers booleans } } } }`,
+	tags: `query VoiceGraphTags { me { id supertags { id name rootId parentId archived } } }`,
+	tag: `query VoiceGraphTag($id: ID!) { me { id supertag(id: $id) { tag { id name rootId parentId archived } fields { id key label type cardinality originTagId inherited } } } }`,
+	note: `query VoiceGraphNote($id: ID!) { me { id document(id: $id) { id revision updatedAt note } } }`,
 };
 const object = z.record(z.string(), z.unknown());
 
@@ -70,7 +68,9 @@ const object = z.record(z.string(), z.unknown());
 // credentials and arbitrary JSON properties are never passed through to code mode.
 const noteText = (note: unknown) => {
 	const chunks: string[] = [];
-	let nodes = 0, length = 0, partial = false;
+	let nodes = 0,
+		length = 0,
+		partial = false;
 	const visit = (node: unknown, depth: number) => {
 		if (++nodes > 2000 || depth > 32 || length >= 8000) {
 			partial = true;
@@ -113,44 +113,57 @@ const project = (
 			return { items: items.slice(0, 20), partial: items.length > 20 };
 		}
 		case "tags": {
-			const items = z.array(tag).max(1000).parse(me.supertags).filter((item) =>
-				!item.archived &&
-				item.name.toLocaleLowerCase().includes(
-					String(input.query).toLocaleLowerCase(),
-				)
-			);
+			const items = z
+				.array(tag)
+				.max(1000)
+				.parse(me.supertags)
+				.filter(
+					(item) =>
+						!item.archived &&
+						item.name
+							.toLocaleLowerCase()
+							.includes(String(input.query).toLocaleLowerCase()),
+				);
 			return { items: items.slice(0, 20), partial: items.length > 20 };
 		}
 		case "entity": {
-			const entity = z.object({
-				id,
-				label,
-				bodyDocumentId: id,
-				tagIds: z.array(id).max(64),
-				revision: z.number().int(),
-				archived: z.boolean(),
-				values: z.array(value).max(128),
-			}).nullable().parse(me.entity);
+			const entity = z
+				.object({
+					id,
+					label,
+					bodyDocumentId: id,
+					tagIds: z.array(id).max(64),
+					revision: z.number().int(),
+					archived: z.boolean(),
+					values: z.array(value).max(128),
+				})
+				.nullable()
+				.parse(me.entity);
 			if (entity && entity.id !== input.id) {
 				throw new Error("Graph entity identity mismatch");
 			}
 			return { entity, partial: false };
 		}
 		case "tag": {
-			const details = z.object({ tag, fields: z.array(field).max(128) })
-				.nullable().parse(me.supertag);
+			const details = z
+				.object({ tag, fields: z.array(field).max(128) })
+				.nullable()
+				.parse(me.supertag);
 			if (details && details.tag.id !== input.id) {
 				throw new Error("Graph tag identity mismatch");
 			}
 			return { details, partial: false };
 		}
 		case "note": {
-			const document = z.object({
-				id,
-				revision: z.number().int(),
-				updatedAt: z.string().max(64),
-				note: z.unknown(),
-			}).nullable().parse(me.document);
+			const document = z
+				.object({
+					id,
+					revision: z.number().int(),
+					updatedAt: z.string().max(64),
+					note: z.unknown(),
+				})
+				.nullable()
+				.parse(me.document);
 			if (!document) return { document: null, partial: false };
 			if (document.id !== input.id) {
 				throw new Error("Graph document identity mismatch");
@@ -262,7 +275,8 @@ export const createApiGraphReader = async (
 				if (
 					envelope.errors !== undefined &&
 					(!Array.isArray(envelope.errors) || envelope.errors.length)
-				) throw new Error("Graph data incomplete");
+				)
+					throw new Error("Graph data incomplete");
 				const me = object.parse(object.parse(envelope.data).me);
 				if (me.id !== identity.ownerId) {
 					throw new Error("Graph API owner mismatch");

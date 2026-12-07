@@ -57,7 +57,7 @@ export const POST: APIRoute = async ({ params, locals, request }) => {
 	}
 	if (
 		request.headers.get("Content-Type")?.split(";")[0]?.trim() !==
-			"application/json"
+		"application/json"
 	) {
 		return Response.json({ error: "Expected JSON" }, { status: 415 });
 	}
@@ -69,35 +69,42 @@ export const POST: APIRoute = async ({ params, locals, request }) => {
 		}
 		const body = value as Record<string, unknown>;
 		if (
-			Object.keys(body).some((key) =>
-				!["note", "expectedRevision"].includes(key)
+			Object.keys(body).some(
+				(key) => !["note", "expectedRevision"].includes(key),
 			)
-		) throw new Error("Unknown field");
+		)
+			throw new Error("Unknown field");
 		if (
 			body.expectedRevision !== null &&
-			!(Number.isSafeInteger(body.expectedRevision) &&
+			!(
+				Number.isSafeInteger(body.expectedRevision) &&
 				Number(body.expectedRevision) > 0 &&
-				Number(body.expectedRevision) < Number.MAX_SAFE_INTEGER)
-		) throw new Error("Missing revision");
+				Number(body.expectedRevision) < Number.MAX_SAFE_INTEGER
+			)
+		)
+			throw new Error("Missing revision");
 		input = {
 			note: parseNote(body.note),
 			expectedRevision: body.expectedRevision as number | null,
 		};
 	} catch {
-		return Response.json({ error: "Invalid document or revision" }, {
-			status: 400,
-		});
+		return Response.json(
+			{ error: "Invalid document or revision" },
+			{
+				status: 400,
+			},
+		);
 	}
 	using documents = await bindings.DOCUMENTS_ADMIN.admin(locals.admin.ownerId);
-	const result = await documents.save(
-		id,
-		input.note,
-		input.expectedRevision,
-	);
+	const result = await documents.save(id, input.note, input.expectedRevision);
 	return result.ok
 		? Response.json({ document: result.document })
-		: Response.json({
-			error: "Document changed in another tab. Reload before editing further.",
-			document: result.conflict,
-		}, { status: 409 });
+		: Response.json(
+				{
+					error:
+						"Document changed in another tab. Reload before editing further.",
+					document: result.conflict,
+				},
+				{ status: 409 },
+			);
 };

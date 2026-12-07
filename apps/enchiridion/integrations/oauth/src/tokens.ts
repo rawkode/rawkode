@@ -25,16 +25,21 @@ export const authenticateService = async (
 	credential: string,
 ): Promise<string> => {
 	if (
-		typeof credential !== "string" || credential.length < 32 ||
+		typeof credential !== "string" ||
+		credential.length < 32 ||
 		credential.length > 256
-	) throw new OAuthError("Unauthorized integration.");
+	)
+		throw new OAuthError("Unauthorized integration.");
 	const hash = await sha256(credential);
 	const services = await Promise.all(
 		Object.entries(serviceCredentials(env)).map(async ([id, binding]) => {
 			const secret = await binding.get();
 			if (
-				typeof secret !== "string" || secret.length < 32 || secret.length > 256
-			) throw new OAuthError("Unauthorized integration.");
+				typeof secret !== "string" ||
+				secret.length < 32 ||
+				secret.length > 256
+			)
+				throw new OAuthError("Unauthorized integration.");
 			return [id, await sha256(secret)] as const;
 		}),
 	);
@@ -51,7 +56,7 @@ export const createIntegrationApi = (
 		return safeCall(async () =>
 			queryConnections(env.DB, {
 				serviceId: await authenticateService(env, credential),
-			})
+			}),
 		);
 	};
 
@@ -60,30 +65,33 @@ export const createIntegrationApi = (
 			const service = await authenticateService(env, credential);
 			const id = requireString(connectionId, "connection ID");
 			const owner = requireString(ownerId, "account identity", 200);
-			const providerId = service === "integrations-google"
-				? "google"
-				: service === "integrations-github"
-				? "github"
-				: undefined;
+			const providerId =
+				service === "integrations-google"
+					? "google"
+					: service === "integrations-github"
+						? "github"
+						: undefined;
 			if (!providerId) throw new OAuthError("Unauthorized integration.");
 			const row = await env.DB.prepare(
 				`SELECT c.id, c.owner_id, c.grant_version, a.provider_id FROM oauth_connections c JOIN oauth_apps a ON a.id = c.app_id
       WHERE c.id = ? AND c.owner_id = ? AND a.provider_id = ?`,
-			).bind(id, owner, providerId).first<
-				Pick<ConnectionRow, "id" | "owner_id" | "grant_version"> & {
-					provider_id: string;
-				}
-			>();
-			if (await authenticateService(env, credential) !== service) {
+			)
+				.bind(id, owner, providerId)
+				.first<
+					Pick<ConnectionRow, "id" | "owner_id" | "grant_version"> & {
+						provider_id: string;
+					}
+				>();
+			if ((await authenticateService(env, credential)) !== service) {
 				throw new OAuthError("Unauthorized integration.");
 			}
 			return row
 				? {
-					id: row.id,
-					ownerId: row.owner_id,
-					providerId: row.provider_id,
-					grantVersion: row.grant_version,
-				}
+						id: row.id,
+						ownerId: row.owner_id,
+						providerId: row.provider_id,
+						grantVersion: row.grant_version,
+					}
 				: null;
 		});
 
@@ -136,7 +144,9 @@ export const createIntegrationApi = (
 		const row = await env.DB.prepare(
 			`SELECT c.*, a.provider_id FROM oauth_connections c JOIN oauth_apps a ON a.id = c.app_id JOIN oauth_service_grants g ON g.connection_id = c.id
       WHERE c.id = ? AND g.service_id = ?`,
-		).bind(id, service).first<ConnectionRow & { provider_id: string }>();
+		)
+			.bind(id, service)
+			.first<ConnectionRow & { provider_id: string }>();
 		if (!row) {
 			throw new OAuthError(
 				"This integration is not authorized for the connection.",
@@ -151,14 +161,16 @@ export const createIntegrationApi = (
 	): Promise<AccessToken> => {
 		const current = await authorized(row.id, service);
 		if (
-			current.version !== row.version || !current.access_token ||
+			current.version !== row.version ||
+			!current.access_token ||
 			current.status !== "connected"
-		) throw new OAuthError("Connection changed. Retry the token request.");
+		)
+			throw new OAuthError("Connection changed. Retry the token request.");
 		const accessToken = await createTokenVault(env).decrypt(
 			current.access_token,
 			`connection:${row.id}:access`,
 		);
-		if (await authenticateService(env, credential) !== service) {
+		if ((await authenticateService(env, credential)) !== service) {
 			throw new OAuthError("Unauthorized integration.");
 		}
 		return {
@@ -185,9 +197,7 @@ export const createIntegrationApi = (
 			const response = await oauth.refreshTokenGrantRequest(
 				p.server,
 				client,
-				oauth.ClientSecretPost(
-					await appSecret(env, app),
-				),
+				oauth.ClientSecretPost(await appSecret(env, app)),
 				await vault.decrypt(row.refresh_token!, `connection:${row.id}:refresh`),
 				p.options,
 			);
@@ -205,7 +215,8 @@ export const createIntegrationApi = (
 					: !coversScopes(app.provider_id, scopes, JSON.parse(row.scopes)) ||
 						!coversScopes(app.provider_id, JSON.parse(row.scopes), scopes)) ||
 				!coversScopes(app.provider_id, scopes, required) ||
-				tokens.token_type !== "bearer" || !tokens.expires_in ||
+				tokens.token_type !== "bearer" ||
+				!tokens.expires_in ||
 				tokens.expires_in <= 0
 			) {
 				await invalidate(row, lease);
@@ -219,14 +230,15 @@ export const createIntegrationApi = (
 			);
 			const refresh = tokens.refresh_token
 				? await vault.encrypt(
-					tokens.refresh_token,
-					`connection:${row.id}:refresh`,
-				)
+						tokens.refresh_token,
+						`connection:${row.id}:refresh`,
+					)
 				: row.refresh_token;
-			const updated = await db.prepare(
-				`UPDATE oauth_connections SET access_token = ?, refresh_token = ?, expires_at = ?, version = version + 1,
+			const updated = await db
+				.prepare(
+					`UPDATE oauth_connections SET access_token = ?, refresh_token = ?, expires_at = ?, version = version + 1,
         refresh_lease = NULL, refresh_lease_until = NULL WHERE id = ? AND version = ? AND refresh_lease = ? AND refresh_lease_until > ? RETURNING *`,
-			)
+				)
 				.bind(
 					access,
 					refresh,
@@ -235,7 +247,8 @@ export const createIntegrationApi = (
 					row.version,
 					lease,
 					Date.now(),
-				).first<ConnectionRow>();
+				)
+				.first<ConnectionRow>();
 			if (!updated) {
 				throw new OAuthError(
 					"Connection changed during refresh. Retry the token request.",
@@ -254,10 +267,12 @@ export const createIntegrationApi = (
 			}
 			throw error;
 		} finally {
-			await db.prepare(
-				"UPDATE oauth_connections SET refresh_lease = NULL, refresh_lease_until = NULL WHERE id = ? AND version = ? AND refresh_lease = ?",
-			)
-				.bind(row.id, row.version, lease).run();
+			await db
+				.prepare(
+					"UPDATE oauth_connections SET refresh_lease = NULL, refresh_lease_until = NULL WHERE id = ? AND version = ? AND refresh_lease = ?",
+				)
+				.bind(row.id, row.version, lease)
+				.run();
 		}
 	};
 
@@ -266,7 +281,8 @@ export const createIntegrationApi = (
 			`UPDATE oauth_connections SET status = 'reconnect_required', access_token = NULL, refresh_token = NULL,
       version = version + 1, refresh_lease = NULL, refresh_lease_until = NULL WHERE id = ? AND version = ? AND refresh_lease = ?`,
 		)
-			.bind(row.id, row.version, lease).run();
+			.bind(row.id, row.version, lease)
+			.run();
 	};
 	return {
 		listConnections,

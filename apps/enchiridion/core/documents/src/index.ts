@@ -22,7 +22,7 @@ export class Documents extends DurableObject<DocumentsEnv> {
 		super(ctx, env);
 		const db = drizzle(ctx.storage);
 		ctx.blockConcurrencyWhile(() =>
-			Promise.resolve().then(() => migrate(db, migrations))
+			Promise.resolve().then(() => migrate(db, migrations)),
 		);
 		this.#documents = createDocumentStore(db);
 	}
@@ -64,9 +64,8 @@ class OwnerDocuments extends RpcTarget implements DocumentsApi {
 /** Only trusted service bindings may assert an owner; no public RPC route exists. */
 export class DocumentsAdmin extends WorkerEntrypoint<DocumentsEnv> {
 	admin(ownerId: string) {
-		if (
-			typeof ownerId !== "string" || !ownerId.trim() || ownerId.length > 200
-		) throw new Error("Unauthorized");
+		if (typeof ownerId !== "string" || !ownerId.trim() || ownerId.length > 200)
+			throw new Error("Unauthorized");
 		return new OwnerDocuments(
 			this.env.DOCUMENTS.get(this.env.DOCUMENTS.idFromName(ownerId)),
 		);

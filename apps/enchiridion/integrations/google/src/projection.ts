@@ -39,17 +39,18 @@ interface OutboxRow {
 
 const objects = (value: unknown): Record<string, unknown>[] =>
 	Array.isArray(value)
-		? value.filter((entry): entry is Record<string, unknown> =>
-			entry !== null && typeof entry === "object" && !Array.isArray(entry)
-		)
+		? value.filter(
+				(entry): entry is Record<string, unknown> =>
+					entry !== null && typeof entry === "object" && !Array.isArray(entry),
+			)
 		: [];
 
 const text = (value: unknown, limit = 1_000): string =>
 	typeof value === "string" ? value.trim().slice(0, limit) : "";
 
-const unique = (
-	values: readonly string[],
-): string[] => [...new Set(values.filter(Boolean))];
+const unique = (values: readonly string[]): string[] => [
+	...new Set(values.filter(Boolean)),
+];
 
 const email = (value: unknown): string => {
 	const candidate = text(value, 320).toLocaleLowerCase();
@@ -60,8 +61,9 @@ const httpUrl = (value: unknown): string => {
 	const candidate = text(value, 8_192);
 	try {
 		const url = new URL(candidate);
-		return ["http:", "https:"].includes(url.protocol) && !url.username &&
-				!url.password
+		return ["http:", "https:"].includes(url.protocol) &&
+			!url.username &&
+			!url.password
 			? candidate
 			: "";
 	} catch {
@@ -74,9 +76,9 @@ const digest = async (value: string): Promise<string> => {
 		"SHA-256",
 		new TextEncoder().encode(value),
 	);
-	return [...new Uint8Array(bytes)].map((byte) =>
-		byte.toString(16).padStart(2, "0")
-	).join("");
+	return [...new Uint8Array(bytes)]
+		.map((byte) => byte.toString(16).padStart(2, "0"))
+		.join("");
 };
 
 const stableProjectionId = (
@@ -99,18 +101,19 @@ export const googleContactProjection = async (
 	data: Record<string, unknown>,
 	deleted: boolean,
 ): Promise<ContactProjection> => {
-	const names = objects(data.names).map((entry) =>
-		text(entry.displayName) || text(entry.unstructuredName)
-	).filter(Boolean);
+	const names = objects(data.names)
+		.map((entry) => text(entry.displayName) || text(entry.unstructuredName))
+		.filter(Boolean);
 	const emails = unique(
 		objects(data.emailAddresses).map((entry) => email(entry.value)),
 	);
 	const phones = unique(
 		objects(data.phoneNumbers).map((entry) => text(entry.value, 1_000)),
 	);
-	const avatar = objects(data.photos).map((entry) => httpUrl(entry.url)).find(
-		Boolean,
-	) ?? "";
+	const avatar =
+		objects(data.photos)
+			.map((entry) => httpUrl(entry.url))
+			.find(Boolean) ?? "";
 	const label = names[0] || emails[0] || phones[0] || "Unnamed contact";
 	const aliases = unique([...names.slice(1), ...emails]);
 	const values: Record<string, unknown> = {
@@ -126,11 +129,7 @@ export const googleContactProjection = async (
 		JSON.stringify(normalized),
 	)}`;
 	return {
-		projectionId: stableProjectionId(
-			connectionId,
-			resourceId,
-			sourceRevision,
-		),
+		projectionId: stableProjectionId(connectionId, resourceId, sourceRevision),
 		resourceId,
 		sourceRevision,
 		label: deleted ? undefined : label,
@@ -148,8 +147,9 @@ export const enqueueContactProjection = (
 	createdAt: number,
 	lease: string,
 ): AccountStatement =>
-	db.prepare(
-		`INSERT OR IGNORE INTO entity_projection_outbox
+	db
+		.prepare(
+			`INSERT OR IGNORE INTO entity_projection_outbox
       (projection_id, connection_id, owner_id, resource_type, resource_id,
        source_revision, label, aliases, "values", deleted, created_at)
      SELECT ?, ?, ?, 'contact', ?, ?, ?, ?, ?, ?, ?
@@ -158,21 +158,24 @@ export const enqueueContactProjection = (
          WHERE connection_id = ? AND collection = 'contacts'
            AND lease = ? AND lease_until > ?
       )`,
-	).bind(
-		projection.projectionId,
-		connectionId,
-		ownerId,
-		projection.resourceId,
-		projection.sourceRevision,
-		projection.label ?? null,
-		JSON.stringify(projection.aliases),
-		projection.values === undefined ? null : JSON.stringify(projection.values),
-		projection.deleted ? 1 : 0,
-		createdAt,
-		connectionId,
-		lease,
-		createdAt,
-	);
+		)
+		.bind(
+			projection.projectionId,
+			connectionId,
+			ownerId,
+			projection.resourceId,
+			projection.sourceRevision,
+			projection.label ?? null,
+			JSON.stringify(projection.aliases),
+			projection.values === undefined
+				? null
+				: JSON.stringify(projection.values),
+			projection.deleted ? 1 : 0,
+			createdAt,
+			connectionId,
+			lease,
+			createdAt,
+		);
 
 /**
  * A completed baseline can discover contacts absent from the provider page set.
@@ -187,8 +190,9 @@ export const enqueueMissingContactTombstones = (
 	lease: string,
 	now: number,
 ): AccountStatement =>
-	db.prepare(
-		`INSERT OR IGNORE INTO entity_projection_outbox
+	db
+		.prepare(
+			`INSERT OR IGNORE INTO entity_projection_outbox
       (projection_id, connection_id, owner_id, resource_type, resource_id,
 	       source_revision, label, aliases, "values", deleted, created_at)
 	     SELECT json_array('google', r.connection_id, 'contact', r.resource_id,
@@ -207,15 +211,8 @@ export const enqueueMissingContactTombstones = (
            WHERE g.connection_id = ? AND g.collection = 'contacts'
              AND g.lease = ? AND g.lease_until > ?
         )`,
-	).bind(
-		ownerId,
-		now,
-		connectionId,
-		generation,
-		connectionId,
-		lease,
-		now,
-	);
+		)
+		.bind(ownerId, now, connectionId, generation, connectionId, lease, now);
 
 const record = (row: OutboxRow): ProjectionRecord => ({
 	resourceType: row.resource_type,
@@ -240,21 +237,25 @@ export const drainContactProjectionOutbox = async (
 	if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
 		throw new Error("Invalid projection batch size");
 	}
-	const { results } = await db.prepare(
-		`SELECT sequence, projection_id, connection_id, owner_id, resource_type,
+	const { results } = await db
+		.prepare(
+			`SELECT sequence, projection_id, connection_id, owner_id, resource_type,
 	            resource_id, source_revision, label, aliases, "values", deleted,
 	            attempts
        FROM entity_projection_outbox
 	      WHERE connection_id = ? AND quarantined_at IS NULL
 	      ORDER BY sequence LIMIT ?`,
-	).bind(connectionId, limit).all<OutboxRow>();
+		)
+		.bind(connectionId, limit)
+		.all<OutboxRow>();
 	if (!results.length) return { delivered: 0, pending: false };
 	const ownerId = results[0]!.owner_id;
 	if (
-		results.some((row) =>
-			row.owner_id !== ownerId || row.connection_id !== connectionId
+		results.some(
+			(row) => row.owner_id !== ownerId || row.connection_id !== connectionId,
 		)
-	) throw new Error("Projection outbox identity mismatch");
+	)
+		throw new Error("Projection outbox identity mismatch");
 	using entities = await binding.admin(ownerId);
 	let delivered = 0;
 	let retrying = false;
@@ -270,11 +271,15 @@ export const drainContactProjectionOutbox = async (
 					rationale: "Project a synchronized Google contact observation.",
 				},
 			});
-			await db.batch(rows.map((row) =>
-				db.prepare(
-					"DELETE FROM entity_projection_outbox WHERE sequence = ? AND projection_id = ?",
-				).bind(row.sequence, row.projection_id)
-			));
+			await db.batch(
+				rows.map((row) =>
+					db
+						.prepare(
+							"DELETE FROM entity_projection_outbox WHERE sequence = ? AND projection_id = ?",
+						)
+						.bind(row.sequence, row.projection_id),
+				),
+			);
 			delivered += rows.length;
 		} catch {
 			if (rows.length > 1) {
@@ -284,14 +289,16 @@ export const drainContactProjectionOutbox = async (
 				return;
 			}
 			const row = rows[0]!;
-			const quarantine = row.attempts + 1 >=
-				CONTACT_PROJECTION_QUARANTINE_ATTEMPTS;
-			await db.prepare(
-				`UPDATE entity_projection_outbox
+			const quarantine =
+				row.attempts + 1 >= CONTACT_PROJECTION_QUARANTINE_ATTEMPTS;
+			await db
+				.prepare(
+					`UPDATE entity_projection_outbox
 			    SET attempts=attempts+1,last_error='Entity projection failed',
 			        quarantined_at=CASE WHEN ? THEN ? ELSE quarantined_at END
 			  WHERE sequence=? AND projection_id=?`,
-			).bind(quarantine ? 1 : 0, Date.now(), row.sequence, row.projection_id)
+				)
+				.bind(quarantine ? 1 : 0, Date.now(), row.sequence, row.projection_id)
 				.run();
 			if (quarantine) {
 				console.error("Google contact projection quarantined", {
@@ -303,9 +310,12 @@ export const drainContactProjectionOutbox = async (
 	};
 	await deliver(results);
 	if (retrying) throw new Error("Google contact projection will retry");
-	const pending = await db.prepare(
-		"SELECT 1 AS pending FROM entity_projection_outbox WHERE connection_id = ? AND quarantined_at IS NULL LIMIT 1",
-	).bind(connectionId).first<{ pending: number }>();
+	const pending = await db
+		.prepare(
+			"SELECT 1 AS pending FROM entity_projection_outbox WHERE connection_id = ? AND quarantined_at IS NULL LIMIT 1",
+		)
+		.bind(connectionId)
+		.first<{ pending: number }>();
 	return { delivered, pending: pending !== null };
 };
 
@@ -313,6 +323,9 @@ export const hasContactProjectionOutbox = async (
 	db: AccountDatabase,
 	connectionId: string,
 ): Promise<boolean> =>
-	(await db.prepare(
-		"SELECT 1 AS pending FROM entity_projection_outbox WHERE connection_id = ? LIMIT 1",
-	).bind(connectionId).first()) !== null;
+	(await db
+		.prepare(
+			"SELECT 1 AS pending FROM entity_projection_outbox WHERE connection_id = ? LIMIT 1",
+		)
+		.bind(connectionId)
+		.first()) !== null;

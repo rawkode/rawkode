@@ -30,9 +30,13 @@ const fixture = () => {
 			return Promise.resolve(
 				input.expectedRevision === 1
 					? {
-						ok: true,
-						task: { ...task, status: input.status ?? task.status, revision: 2 },
-					}
+							ok: true,
+							task: {
+								...task,
+								status: input.status ?? task.status,
+								revision: 2,
+							},
+						}
 					: { ok: false, error: "conflict", task },
 			);
 		},
@@ -53,7 +57,7 @@ test("task HTTP writes use authenticated owner provenance and return current con
 		"access:alice",
 	);
 	assert.equal(response.status, 200);
-	assert.equal((await response.json() as { task: Task }).task.id, task.id);
+	assert.equal(((await response.json()) as { task: Task }).task.id, task.id);
 	assert.deepEqual(calls[0], {
 		input: {
 			requestId: task.id,
@@ -80,33 +84,35 @@ test("task HTTP writes use authenticated owner provenance and return current con
 });
 test("task HTTP rejects malformed or excessive input before RPC", async () => {
 	const { api, calls } = fixture();
-	for (
-		const body of [
-			{ requestId: task.id, title: "Ship", ownerId: "victim" },
-			{ requestId: task.id, title: "Ship", dueDate: "2026-02-30" },
-			{ requestId: task.id, title: "x".repeat(9000) },
-			{ requestId: task.id, title: "Ship", priority: "urgent" },
-		]
-	) {
+	for (const body of [
+		{ requestId: task.id, title: "Ship", ownerId: "victim" },
+		{ requestId: task.id, title: "Ship", dueDate: "2026-02-30" },
+		{ requestId: task.id, title: "x".repeat(9000) },
+		{ requestId: task.id, title: "Ship", priority: "urgent" },
+	]) {
 		assert.equal(
 			(await handleTasksRequest(request(body), api, "access:alice")).status,
 			400,
 		);
 	}
 	assert.equal(
-		(await handleTasksRequest(
-			new Request("https://example.com/api/tasks?limit=101"),
-			api,
-			"access:alice",
-		)).status,
+		(
+			await handleTasksRequest(
+				new Request("https://example.com/api/tasks?limit=101"),
+				api,
+				"access:alice",
+			)
+		).status,
 		400,
 	);
 	assert.equal(
-		(await handleTasksRequest(
-			new Request("https://example.com/api/tasks?cursor=bad"),
-			api,
-			"access:alice",
-		)).status,
+		(
+			await handleTasksRequest(
+				new Request("https://example.com/api/tasks?cursor=bad"),
+				api,
+				"access:alice",
+			)
+		).status,
 		400,
 	);
 	assert.equal(calls.length, 0);
@@ -121,12 +127,14 @@ test("task HTTP reads pagination and reports missing task", async () => {
 	assert.equal(response.status, 200);
 	assert.deepEqual(calls[0], { cursor: task.id, limit: 20 });
 	assert.equal(
-		(await handleTasksRequest(
-			new Request("https://example.com/api/tasks"),
-			api,
-			"access:alice",
-			"bbbbbbbb-1234-4234-8234-abcdefabcdef",
-		)).status,
+		(
+			await handleTasksRequest(
+				new Request("https://example.com/api/tasks"),
+				api,
+				"access:alice",
+				"bbbbbbbb-1234-4234-8234-abcdefabcdef",
+			)
+		).status,
 		404,
 	);
 });
@@ -134,12 +142,10 @@ test("task HTTP reads pagination and reports missing task", async () => {
 test("task routes retain their owner RPC until the handler completes", async () => {
 	// Route imports bind Cloudflare runtime globals; assert the lifetime boundary
 	// in their source and exercise that same explicit-resource-management pattern.
-	for (
-		const file of [
-			"../src/pages/api/tasks/index.ts",
-			"../src/pages/api/tasks/[id].ts",
-		]
-	) {
+	for (const file of [
+		"../src/pages/api/tasks/index.ts",
+		"../src/pages/api/tasks/[id].ts",
+	]) {
 		const source = await Bun.file(new URL(file, import.meta.url)).text();
 		assert.match(source, /return await handleTasksRequest\(/);
 	}

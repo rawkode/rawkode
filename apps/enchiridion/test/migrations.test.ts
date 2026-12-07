@@ -7,8 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 // Column signature: name | type | not-null | default | primary-key position.
 const originalSchema = {
 	"integrations-oauth": {
-		"oauth_apps": {
-			"columns": [
+		oauth_apps: {
+			columns: [
 				"id|TEXT|0||1",
 				"name|TEXT|1||0",
 				"provider_id|TEXT|1||0",
@@ -17,18 +17,16 @@ const originalSchema = {
 				"scopes|TEXT|1||0",
 				"created_at|INTEGER|1||0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"id",
-					],
+					unique: true,
+					columns: ["id"],
 				},
 			],
 		},
-		"oauth_connections": {
-			"columns": [
+		oauth_connections: {
+			columns: [
 				"id|TEXT|0||1",
 				"app_id|TEXT|1||0",
 				"owner_id|TEXT|1||0",
@@ -44,46 +42,31 @@ const originalSchema = {
 				"refresh_lease_until|INTEGER|0||0",
 				"created_at|INTEGER|1||0",
 			],
-			"foreignKeys": [
-				[
-					"oauth_apps",
-					"app_id",
-					"id",
-					"NO ACTION",
-					"CASCADE",
-					"NONE",
-				],
+			foreignKeys: [
+				["oauth_apps", "app_id", "id", "NO ACTION", "CASCADE", "NONE"],
 			],
-			"indexes": [
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"app_id",
-						"owner_id",
-						"account_id",
-					],
+					unique: true,
+					columns: ["app_id", "owner_id", "account_id"],
 				},
 				{
-					"unique": true,
-					"columns": [
-						"id",
-					],
+					unique: true,
+					columns: ["id"],
 				},
 				{
-					"unique": false,
-					"columns": [
-						"owner_id",
-					],
+					unique: false,
+					columns: ["owner_id"],
 				},
 			],
 		},
-		"oauth_service_grants": {
-			"columns": [
+		oauth_service_grants: {
+			columns: [
 				"connection_id|TEXT|1||1",
 				"service_id|TEXT|1||2",
 				"created_at|INTEGER|1||0",
 			],
-			"foreignKeys": [
+			foreignKeys: [
 				[
 					"oauth_connections",
 					"connection_id",
@@ -93,18 +76,15 @@ const originalSchema = {
 					"NONE",
 				],
 			],
-			"indexes": [
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"connection_id",
-						"service_id",
-					],
+					unique: true,
+					columns: ["connection_id", "service_id"],
 				},
 			],
 		},
-		"oauth_sessions": {
-			"columns": [
+		oauth_sessions: {
+			columns: [
 				"state_hash|TEXT|0||1",
 				"app_id|TEXT|1||0",
 				"owner_id|TEXT|1||0",
@@ -113,40 +93,29 @@ const originalSchema = {
 				"nonce|TEXT|1||0",
 				"expires_at|INTEGER|1||0",
 			],
-			"foreignKeys": [
-				[
-					"oauth_apps",
-					"app_id",
-					"id",
-					"NO ACTION",
-					"CASCADE",
-					"NONE",
-				],
+			foreignKeys: [
+				["oauth_apps", "app_id", "id", "NO ACTION", "CASCADE", "NONE"],
 			],
-			"indexes": [
+			indexes: [
 				{
-					"unique": false,
-					"columns": [
-						"expires_at",
-					],
+					unique: false,
+					columns: ["expires_at"],
 				},
 				{
-					"unique": true,
-					"columns": [
-						"state_hash",
-					],
+					unique: true,
+					columns: ["state_hash"],
 				},
 			],
 		},
 	},
 	"integrations-google": {
-		"calendar_events": {
-			"columns": [
+		calendar_events: {
+			columns: [
 				"connection_id|TEXT|1||1",
 				"event_id|TEXT|1||2",
 				"data|TEXT|1||0",
 			],
-			"foreignKeys": [
+			foreignKeys: [
 				[
 					"calendar_syncs",
 					"connection_id",
@@ -156,36 +125,30 @@ const originalSchema = {
 					"NONE",
 				],
 			],
-			"indexes": [
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"connection_id",
-						"event_id",
-					],
+					unique: true,
+					columns: ["connection_id", "event_id"],
 				},
 			],
 		},
-		"calendar_staging": {
-			"columns": [
+		calendar_staging: {
+			columns: [
 				"run_id|TEXT|1||1",
 				"event_id|TEXT|1||2",
 				"data|TEXT|1||0",
 				"cancelled|INTEGER|1||0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"run_id",
-						"event_id",
-					],
+					unique: true,
+					columns: ["run_id", "event_id"],
 				},
 			],
 		},
-		"calendar_syncs": {
-			"columns": [
+		calendar_syncs: {
+			columns: [
 				"connection_id|TEXT|0||1",
 				"owner_id|TEXT|1||0",
 				"sync_token|TEXT|0||0",
@@ -193,18 +156,16 @@ const originalSchema = {
 				"lease|TEXT|0||0",
 				"lease_until|INTEGER|0||0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"connection_id",
-					],
+					unique: true,
+					columns: ["connection_id"],
 				},
 			],
 		},
-		"gmail_watches": {
-			"columns": [
+		gmail_watches: {
+			columns: [
 				"connection_id|TEXT|0||1",
 				"email|TEXT|1||0",
 				"expiration|INTEGER|1||0",
@@ -212,56 +173,47 @@ const originalSchema = {
 				"notified_at|INTEGER|0||0",
 				"renewed_at|INTEGER|1||0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"connection_id",
-					],
+					unique: true,
+					columns: ["connection_id"],
 				},
 			],
 		},
-		"google_records": {
-			"columns": [
+		google_records: {
+			columns: [
 				"connection_id|TEXT|1||1",
 				"collection|TEXT|1||2",
 				"resource_id|TEXT|1||3",
 				"data|TEXT|1||0",
 				"deleted|INTEGER|1|0|0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"connection_id",
-						"collection",
-						"resource_id",
-					],
+					unique: true,
+					columns: ["connection_id", "collection", "resource_id"],
 				},
 			],
 		},
-		"google_staging": {
-			"columns": [
+		google_staging: {
+			columns: [
 				"generation|TEXT|1||1",
 				"resource_id|TEXT|1||2",
 				"data|TEXT|1||0",
 				"deleted|INTEGER|1||0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"generation",
-						"resource_id",
-					],
+					unique: true,
+					columns: ["generation", "resource_id"],
 				},
 			],
 		},
-		"google_syncs": {
-			"columns": [
+		google_syncs: {
+			columns: [
 				"connection_id|TEXT|1||1",
 				"collection|TEXT|1||2",
 				"owner_id|TEXT|1||0",
@@ -272,14 +224,11 @@ const originalSchema = {
 				"lease|TEXT|0||0",
 				"lease_until|INTEGER|0||0",
 			],
-			"foreignKeys": [],
-			"indexes": [
+			foreignKeys: [],
+			indexes: [
 				{
-					"unique": true,
-					"columns": [
-						"connection_id",
-						"collection",
-					],
+					unique: true,
+					columns: ["connection_id", "collection"],
 				},
 			],
 		},
@@ -320,12 +269,17 @@ test("Drizzle baselines preserve existing columns, keys, indexes, defaults, and 
 	for (const [worker, tables] of Object.entries(originalSchema)) {
 		const database = await initialDatabase(worker);
 		try {
-			const names = database.prepare(
-				"SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name",
-			).all().map((row) => row.name);
+			const names = database
+				.prepare(
+					"SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY name",
+				)
+				.all()
+				.map((row) => row.name);
 			assert.deepEqual(names, Object.keys(tables));
 			for (const [name, expected] of Object.entries(tables)) {
-				const columns = database.prepare(`PRAGMA table_info(${name})`).all()
+				const columns = database
+					.prepare(`PRAGMA table_info(${name})`)
+					.all()
 					.map((column) =>
 						[
 							column.name,
@@ -333,12 +287,14 @@ test("Drizzle baselines preserve existing columns, keys, indexes, defaults, and 
 							column.notnull,
 							column.dflt_value,
 							column.pk,
-						].map((value) => value ?? "").join("|")
+						]
+							.map((value) => value ?? "")
+							.join("|"),
 					);
-				const foreignKeys = database.prepare(`PRAGMA foreign_key_list(${name})`)
-					.all().map((
-						key,
-					) => [
+				const foreignKeys = database
+					.prepare(`PRAGMA foreign_key_list(${name})`)
+					.all()
+					.map((key) => [
 						key.table,
 						key.from,
 						key.to,
@@ -346,13 +302,18 @@ test("Drizzle baselines preserve existing columns, keys, indexes, defaults, and 
 						key.on_delete,
 						key.match,
 					]);
-				const indexes = database.prepare(`PRAGMA index_list(${name})`).all()
+				const indexes = database
+					.prepare(`PRAGMA index_list(${name})`)
+					.all()
 					.map((index) => ({
 						unique: Boolean(index.unique),
-						columns: database.prepare(`PRAGMA index_info(${index.name})`).all()
+						columns: database
+							.prepare(`PRAGMA index_info(${index.name})`)
+							.all()
 							.map((column) => column.name),
-					})).sort((a, b) =>
-						JSON.stringify(a.columns).localeCompare(JSON.stringify(b.columns))
+					}))
+					.sort((a, b) =>
+						JSON.stringify(a.columns).localeCompare(JSON.stringify(b.columns)),
 					);
 				assert.deepEqual(
 					{ columns, foreignKeys, indexes },
@@ -401,7 +362,8 @@ test("OAuth initial migration enforces JSON, status, account uniqueness, and cas
 			0,
 		);
 		assert.equal(
-			database.prepare("SELECT COUNT(*) AS count FROM oauth_service_grants")
+			database
+				.prepare("SELECT COUNT(*) AS count FROM oauth_service_grants")
 				.get()?.count,
 			0,
 		);

@@ -35,9 +35,11 @@ const openingInputPattern = /^ {0,3}(`{3,})([^`]*?)[\t ]$/u;
 export const fenceAuthoringKey = new PluginKey<ReadonlyMap<number, number>>(
 	"fieldnotesFences",
 );
-type FenceAction = { open: { position: number; length: number } } | {
-	close: number;
-};
+type FenceAction =
+	| { open: { position: number; length: number } }
+	| {
+			close: number;
+	  };
 
 const lines = (text: string): Line[] => {
 	const result: Line[] = [];
@@ -72,10 +74,9 @@ export const parseCompletedFences = (text: string): CompletedFence[] => {
 				from: opening.line.from,
 				to: line.contentEnd,
 				language: opening.language,
-				source: text.slice(opening.line.to, line.from).replace(
-					/(?:\r\n|\r|\n)$/u,
-					"",
-				),
+				source: text
+					.slice(opening.line.to, line.from)
+					.replace(/(?:\r\n|\r|\n)$/u, ""),
 				fenceLength: opening.length,
 			});
 			opening = undefined;
@@ -123,7 +124,9 @@ export const fencedTextNodes = (
 	const fences = parseCompletedFences(text);
 	if (!fences.length) return undefined;
 	const nodes: PMNode[] = [];
-	let inline: PMNode[] = [], afterCode = false, cursor = 0;
+	let inline: PMNode[] = [],
+		afterCode = false,
+		cursor = 0;
 	const flushParagraph = () => {
 		nodes.push(schema.nodes.paragraph!.create(null, inline));
 		inline = [];
@@ -179,8 +182,11 @@ export const createFencedPasteTransaction = (
 		nodes[0]?.type.name === "paragraph" ? 1 : 0,
 		nodes.at(-1)?.type.name === "paragraph" ? 1 : 0,
 	);
-	return closeHistory(state.tr).replaceSelection(slice).setMeta("paste", true)
-		.setMeta("uiEvent", "paste").scrollIntoView();
+	return closeHistory(state.tr)
+		.replaceSelection(slice)
+		.setMeta("paste", true)
+		.setMeta("uiEvent", "paste")
+		.scrollIntoView();
 };
 
 /** Enter closes only a code block opened during this editing session. */
@@ -189,19 +195,22 @@ export const createFenceEnterTransaction = (
 ): Transaction | undefined => {
 	const { $from, empty } = state.selection;
 	if (
-		!empty || !$from.depth || $from.parentOffset !== $from.parent.content.size
-	) return undefined;
-	const parent = $from.parent, from = $from.before();
+		!empty ||
+		!$from.depth ||
+		$from.parentOffset !== $from.parent.content.size
+	)
+		return undefined;
+	const parent = $from.parent,
+		from = $from.before();
 	if (parent.type.name === "codeBlock") {
 		const length = fenceAuthoringKey.getState(state)?.get(from);
 		if (!length) return undefined;
 		const lastLine = lines(parent.textContent).at(-1)!;
 		const closing = closingPattern.exec(lastLine.text);
 		if (!closing || closing[1]!.length < length) return undefined;
-		const source = parent.textContent.slice(0, lastLine.from).replace(
-			/(?:\r\n|\r|\n)$/u,
-			"",
-		);
+		const source = parent.textContent
+			.slice(0, lastLine.from)
+			.replace(/(?:\r\n|\r|\n)$/u, "");
 		const content = fencedNode(
 			state.schema,
 			String(parent.attrs.language ?? ""),
@@ -209,17 +218,17 @@ export const createFenceEnterTransaction = (
 		);
 		const after = state.schema.nodes.paragraph!.create();
 		if (
-			!$from.node(-1).canReplace(
-				$from.index(-1),
-				$from.indexAfter(-1),
-				Fragment.fromArray([content, after]),
-			)
-		) return undefined;
-		const transaction = closeHistory(state.tr).replaceWith(
-			from,
-			from + parent.nodeSize,
-			[content, after],
+			!$from
+				.node(-1)
+				.canReplace(
+					$from.index(-1),
+					$from.indexAfter(-1),
+					Fragment.fromArray([content, after]),
+				)
 		)
+			return undefined;
+		const transaction = closeHistory(state.tr)
+			.replaceWith(from, from + parent.nodeSize, [content, after])
 			.setMeta(fenceAuthoringKey, { close: from } satisfies FenceAction);
 		transaction.setSelection(
 			TextSelection.create(transaction.doc, from + content.nodeSize + 1),
@@ -237,20 +246,20 @@ export const createFenceEnterTransaction = (
 	const opening = openingPattern.exec(parent.textContent),
 		type = state.schema.nodes.codeBlock;
 	if (
-		!opening || !type ||
+		!opening ||
+		!type ||
 		!$from.node(-1).canReplaceWith($from.index(-1), $from.indexAfter(-1), type)
-	) return undefined;
-	const transaction = closeHistory(state.tr).replaceWith(
-		from,
-		from + parent.nodeSize,
-		type.create({ language: opening[2]!.trim() }),
 	)
-		.setMeta(
-			fenceAuthoringKey,
-			{
-				open: { position: from, length: opening[1]!.length },
-			} satisfies FenceAction,
-		);
+		return undefined;
+	const transaction = closeHistory(state.tr)
+		.replaceWith(
+			from,
+			from + parent.nodeSize,
+			type.create({ language: opening[2]!.trim() }),
+		)
+		.setMeta(fenceAuthoringKey, {
+			open: { position: from, length: opening[1]!.length },
+		} satisfies FenceAction);
 	transaction.setSelection(TextSelection.create(transaction.doc, from + 1));
 	return transaction.scrollIntoView();
 };
@@ -330,33 +339,30 @@ export const FencedCodeAuthoring = Extension.create({
 						type = this.editor.schema.nodes.codeBlock!;
 					if (
 						start.parent.type.name !== "paragraph" ||
-						start.parentOffset !== 0 || range.to !== start.end() ||
+						start.parentOffset !== 0 ||
+						range.to !== start.end() ||
 						protectedSelection(state)
-					) return null;
+					)
+						return null;
 					let onlyText = true;
 					start.parent.forEach((child) => {
 						if (!child.isText) onlyText = false;
 					});
 					if (
 						!onlyText ||
-						!start.node(-1).canReplaceWith(
-							start.index(-1),
-							start.indexAfter(-1),
-							type,
-						)
-					) return null;
-					state.tr.delete(range.from, range.to).setBlockType(
-						range.from,
-						range.from,
-						type,
-						{ language: match[2]!.trim() },
+						!start
+							.node(-1)
+							.canReplaceWith(start.index(-1), start.indexAfter(-1), type)
 					)
-						.setMeta(
-							fenceAuthoringKey,
-							{
-								open: { position: start.before(), length: match[1]!.length },
-							} satisfies FenceAction,
-						);
+						return null;
+					state.tr
+						.delete(range.from, range.to)
+						.setBlockType(range.from, range.from, type, {
+							language: match[2]!.trim(),
+						})
+						.setMeta(fenceAuthoringKey, {
+							open: { position: start.before(), length: match[1]!.length },
+						} satisfies FenceAction);
 				},
 			}),
 		];

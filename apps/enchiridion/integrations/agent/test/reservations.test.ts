@@ -142,10 +142,9 @@ test("known session receipts survive unknown writes, revocation and restart", as
 		/mismatch/,
 	);
 	await ledger.reconcile(id(1), { state: "closed", sessionID: "live_1" });
-	const restored =
-		(await createVoiceReservations(storage, owner.ownerId, policy).receipts())[
-			0
-		]!;
+	const restored = (
+		await createVoiceReservations(storage, owner.ownerId, policy).receipts()
+	)[0]!;
 	assert.equal(restored.state, "closed");
 	assert.equal(restored.sessionID, "live_1");
 	assert.ok(!JSON.stringify(restored).includes("nonce"));
@@ -266,10 +265,10 @@ test("session handler uses durable reservation to prevent a second provider crea
 		fetchVoiceSession(request(), env, dependencies),
 		fetchVoiceSession(request(), env, dependencies),
 	]);
-	assert.deepEqual(responses.map((response) => response.status).sort(), [
-		201,
-		403,
-	]);
+	assert.deepEqual(
+		responses.map((response) => response.status).sort(),
+		[201, 403],
+	);
 	assert.equal(providerCalls, 1);
 	assert.equal((await ledger.receipts())[0]?.sessionID, "live_once");
 });
@@ -277,10 +276,15 @@ test("session handler uses durable reservation to prevent a second provider crea
 test("closed receipt archival frees hot capacity without replaying archived requests", async () => {
 	const { storage } = fixtureStorage();
 	let now = Date.UTC(2026, 8, 13);
-	const ledger = createVoiceReservations(storage, owner.ownerId, {
-		...policy,
-		maximumRecords: 1,
-	}, () => now);
+	const ledger = createVoiceReservations(
+		storage,
+		owner.ownerId,
+		{
+			...policy,
+			maximumRecords: 1,
+		},
+		() => now,
+	);
 	await ledger.setEnabled(true);
 	const first = await ledger.reserve(owner, id(1), "iphone");
 	assert.ok(first);
@@ -292,10 +296,15 @@ test("closed receipt archival frees hot capacity without replaying archived requ
 	assert.equal(await ledger.reserve(owner, id(1), "iphone"), null);
 	await second.record({ state: "created", sessionID: "session2" });
 	await ledger.reconcile(id(2), { state: "closed", sessionID: "session2" });
-	const restored = createVoiceReservations(storage, owner.ownerId, {
-		...policy,
-		maximumRecords: 1,
-	}, () => now);
+	const restored = createVoiceReservations(
+		storage,
+		owner.ownerId,
+		{
+			...policy,
+			maximumRecords: 1,
+		},
+		() => now,
+	);
 	assert.equal(await restored.reserve(owner, id(1), "iphone"), null);
 	await first.record({ state: "created", sessionID: "session1" });
 	assert.equal(await restored.isSessionActive("session1"), false);

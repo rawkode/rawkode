@@ -9,8 +9,7 @@ export interface DayApiBinding {
 	fetch(request: Request): Promise<Response>;
 }
 export const dayBriefingQueries = {
-	calendar:
-		`query AgentCalendarDay($date: String!, $from: String!, $to: String!) {
+	calendar: `query AgentCalendarDay($date: String!, $from: String!, $to: String!) {
   me { id today(date: $date, from: $from, to: $to) {
     date from to googleEventsPartial
     googleEvents { id connectionId calendarId summary start end htmlLink }
@@ -26,9 +25,12 @@ export const dayBriefingQueries = {
 class DayAuthorizationError extends Error {}
 export const dayBounds = (date: string, timeZone: string) => {
 	if (
-		!/^\d{4}-\d{2}-\d{2}$/.test(date) || !timeZone || timeZone.length > 100 ||
+		!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+		!timeZone ||
+		timeZone.length > 100 ||
 		/^[+-]/.test(timeZone)
-	) throw new Error("Invalid day");
+	)
+		throw new Error("Invalid day");
 	new Intl.DateTimeFormat("en", { timeZone }); // Named IANA identifier, not a raw offset.
 	const day = Temporal.PlainDate.from(date);
 	const start = day.toZonedDateTime(timeZone);
@@ -59,9 +61,9 @@ const sourceID = async (kind: string, parts: unknown[]): Promise<string> => {
 	const bytes = new Uint8Array(
 		await crypto.subtle.digest("SHA-256", new TextEncoder().encode(serialized)),
 	);
-	return `${kind}:${
-		Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
-	}`;
+	return `${kind}:${Array.from(bytes, (byte) =>
+		byte.toString(16).padStart(2, "0"),
+	).join("")}`;
 };
 const safeURL = (value: unknown): string | undefined => {
 	if (typeof value !== "string" || value.length > 2048) return undefined;
@@ -151,7 +153,8 @@ export const createApiDayReader = async (
 		if (Object.keys(input).some((key) => !["date", "timeZone"].includes(key))) {
 			throw new Error("Invalid day arguments");
 		}
-		const date = input.date, timeZone = input.timeZone;
+		const date = input.date,
+			timeZone = input.timeZone;
 		const bounds = dayBounds(date, timeZone);
 		const controller = new AbortController();
 		const abort = () => controller.abort();
@@ -243,12 +246,16 @@ export const createApiDayReader = async (
 						Temporal.Instant.from(bounds.from).epochMilliseconds ||
 					Temporal.Instant.from(text(today.to, 64)).epochMilliseconds !==
 						Temporal.Instant.from(bounds.to).epochMilliseconds
-				) throw new Error("Day API range mismatch");
+				)
+					throw new Error("Day API range mismatch");
 				const items =
 					today[kind === "calendar" ? "googleEvents" : "githubActivity"];
-				const partial = today[
-					kind === "calendar" ? "googleEventsPartial" : "githubActivityPartial"
-				];
+				const partial =
+					today[
+						kind === "calendar"
+							? "googleEventsPartial"
+							: "githubActivityPartial"
+					];
 				if (!Array.isArray(items) || typeof partial !== "boolean") {
 					throw new Error("Day API completion metadata unavailable");
 				}
@@ -280,10 +287,10 @@ export const createApiDayReader = async (
 			controller.signal.throwIfAborted();
 			const calendarItems = calendarResult?.items ?? [],
 				githubItems = githubResult?.items ?? [];
-			let calendarPartial = !calendarResult || calendarResult.partial ||
-				calendarItems.length > 20;
-			let githubPartial = !githubResult || githubResult.partial ||
-				githubItems.length > 20;
+			let calendarPartial =
+				!calendarResult || calendarResult.partial || calendarItems.length > 20;
+			let githubPartial =
+				!githubResult || githubResult.partial || githubItems.length > 20;
 			const sources: DayBriefing["sources"] = [],
 				events: DayBriefing["events"] = [],
 				github: DayBriefing["github"] = [];
@@ -307,7 +314,8 @@ export const createApiDayReader = async (
 						title,
 						start,
 						end,
-						allDay: typeof event.start === "string" &&
+						allDay:
+							typeof event.start === "string" &&
 							/^\d{4}-\d{2}-\d{2}$/.test(event.start),
 					});
 					sources.push({ id, title, ...(url ? { url } : {}) });
@@ -360,9 +368,9 @@ export const createApiDayReader = async (
 				const index = sources.findIndex((source) => source.id === removed.id);
 				if (index >= 0) sources.splice(index, 1);
 				result.partial = true;
-				result
-					.sections![removed.id.startsWith("github:") ? "github" : "calendar"]
-					.partial = true;
+				result.sections![
+					removed.id.startsWith("github:") ? "github" : "calendar"
+				].partial = true;
 			}
 			return result;
 		};

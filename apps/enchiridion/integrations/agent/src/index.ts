@@ -46,9 +46,8 @@ interface Env extends VoiceRuntimeEnv {
 }
 export class VoiceOwner extends DurableObject<Env> {
 	override async fetch(request: Request): Promise<Response> {
-		const identity = await traceStage(
-			"owner_auth",
-			() => withinVoiceDeadline(() => authenticate(request, this.env)),
+		const identity = await traceStage("owner_auth", () =>
+			withinVoiceDeadline(() => authenticate(request, this.env)),
 		);
 		if (!identity) return new Response("Unauthorized", { status: 401 });
 		const storage = durableVoiceStorage(this.ctx.storage);
@@ -56,7 +55,7 @@ export class VoiceOwner extends DurableObject<Env> {
 		const runtime = createOwnerVoiceRuntime(storage, identity, this.env, {
 			chat: async (request, input, original) => {
 				const key = await withinVoiceDeadline(() =>
-					this.env.OPENAI_API_KEY.get()
+					this.env.OPENAI_API_KEY.get(),
 				);
 				if (!key) throw new Error("Chat not configured");
 				const [readDay, readGraph] = await Promise.all([
@@ -81,16 +80,15 @@ export class VoiceOwner extends DurableObject<Env> {
 			},
 			attach: async (_owner, requestID, sessionID, original, context) => {
 				try {
-					const key = await traceStage(
-						"sideband_secret",
-						() => withinVoiceDeadline(() => this.env.OPENAI_API_KEY.get()),
+					const key = await traceStage("sideband_secret", () =>
+						withinVoiceDeadline(() => this.env.OPENAI_API_KEY.get()),
 					);
 					if (!key) throw new Error("Voice is not configured");
 					const read = await withinVoiceDeadline(() =>
-						createApiDayReader(original, this.env, this.env.API)
+						createApiDayReader(original, this.env, this.env.API),
 					);
 					const readGraph = await withinVoiceDeadline(() =>
-						createApiGraphReader(original, this.env, this.env.API)
+						createApiGraphReader(original, this.env, this.env.API),
 					);
 					const isCurrent = () => ledger.isSessionActive(sessionID);
 					const execute = createVoiceReasoner({
@@ -106,30 +104,30 @@ export class VoiceOwner extends DurableObject<Env> {
 						readGraph: (kind, input, signal) =>
 							readGraph(identity.ownerId, kind, input, signal),
 					});
-					const controller = await traceStage(
-						"sideband_attach",
-						() =>
-							attachLiveSideband({
-								diagnostic: (event) =>
-									console.info({ event: "voice_control", ...event }),
-								sessionID,
-								history: context.history,
-								apiKey: key,
-								authorize: isCurrent,
-								execute,
-								onClosed: async () => {
-									await ledger.reconcile(requestID, {
-										state: "closed",
-										sessionID,
-									});
-								},
-							}),
+					const controller = await traceStage("sideband_attach", () =>
+						attachLiveSideband({
+							diagnostic: (event) =>
+								console.info({ event: "voice_control", ...event }),
+							sessionID,
+							history: context.history,
+							apiKey: key,
+							authorize: isCurrent,
+							execute,
+							onClosed: async () => {
+								await ledger.reconcile(requestID, {
+									state: "closed",
+									sessionID,
+								});
+							},
+						}),
 					);
-					this.ctx.waitUntil(controller.finished.then(async (result) => {
-						if (!result.finalized) {
-							await closeOwnedVoiceSession(ledger, sessionID, this.env);
-						}
-					}));
+					this.ctx.waitUntil(
+						controller.finished.then(async (result) => {
+							if (!result.finalized) {
+								await closeOwnedVoiceSession(ledger, sessionID, this.env);
+							}
+						}),
+					);
 				} catch (error) {
 					// A created call whose control plane failed must not be handed to the client.
 					// End through the same provider-verified path; failed cleanup keeps quota held.
@@ -150,16 +148,14 @@ export default {
 		if (!sameOriginPost(request, env.WEBSITE_ORIGIN)) {
 			return new Response("Forbidden", { status: 403 });
 		}
-		const identity = await traceStage(
-			"gateway_auth",
-			() => withinVoiceDeadline(() => authenticate(request, env)),
+		const identity = await traceStage("gateway_auth", () =>
+			withinVoiceDeadline(() => authenticate(request, env)),
 		);
 		if (!identity) return new Response("Unauthorized", { status: 401 });
-		return traceStage(
-			"owner_dispatch",
-			() =>
-				env.VOICE_OWNERS.get(env.VOICE_OWNERS.idFromName(identity.ownerId))
-					.fetch(request),
+		return traceStage("owner_dispatch", () =>
+			env.VOICE_OWNERS.get(env.VOICE_OWNERS.idFromName(identity.ownerId)).fetch(
+				request,
+			),
 		);
 	},
 };

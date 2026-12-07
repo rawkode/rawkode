@@ -20,7 +20,7 @@ export const queryApi = async <T>(
 		}),
 	);
 	if (!response.ok) throw new Error("Account data is unavailable");
-	const result = await response.json() as { data?: T; errors?: unknown[] };
+	const result = (await response.json()) as { data?: T; errors?: unknown[] };
 	if (result.errors?.length || !result.data) {
 		throw new Error("Account data is unavailable");
 	}

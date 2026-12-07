@@ -4,8 +4,11 @@ const status = document.querySelector("#status");
 const display = document.querySelector("#events");
 const output = document.querySelector("#audio");
 let peer, channel, context, source, recorder, sessionID, timer;
-const events = [], chunks = [];
-let closed = false, stopping = false, failure = null;
+const events = [],
+	chunks = [];
+let closed = false,
+	stopping = false,
+	failure = null;
 const post = async (path, body, json = true) => {
 	const response = await fetch(path, {
 		method: "POST",
@@ -101,9 +104,9 @@ start.onclick = async () => {
 		silentMonitor.connect(context.destination);
 		carrier.start();
 		peer = new RTCPeerConnection();
-		destination.stream.getTracks().forEach((track) =>
-			peer.addTrack(track, destination.stream)
-		);
+		destination.stream
+			.getTracks()
+			.forEach((track) => peer.addTrack(track, destination.stream));
 		peer.ontrack = (event) => {
 			const stream = new MediaStream([event.track]);
 			output.srcObject = stream;
@@ -120,10 +123,14 @@ start.onclick = async () => {
 		channel.onmessage = ({ data }) => {
 			const event = JSON.parse(data);
 			events.push(event);
-			display.textContent = events.filter((e) =>
-				e.delta ||
-				["session.started", "session.closed", "error"].includes(e.type)
-			).map((e) => `${e.type}: ${e.delta ?? ""}`).join("\n");
+			display.textContent = events
+				.filter(
+					(e) =>
+						e.delta ||
+						["session.started", "session.closed", "error"].includes(e.type),
+				)
+				.map((e) => `${e.type}: ${e.delta ?? ""}`)
+				.join("\n");
 			if (event.type === "session.started" && !stopping) {
 				status.textContent = "Streaming prerecorded speech";
 				source.start();

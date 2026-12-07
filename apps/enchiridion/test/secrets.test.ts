@@ -107,20 +107,18 @@ test("retained token vault rotates its active key and decrypts retained historic
 });
 
 test("token keyrings reject missing, malformed and invalid inactive keys", async () => {
-	for (
-		const value of [
-			"not-json",
-			"null",
-			"[]",
-			"{}",
-			JSON.stringify({ active: "missing", keys: {} }),
-			JSON.stringify({ active: "one", keys: { one: "short" } }),
-			JSON.stringify({
-				active: "one",
-				keys: { one: btoa("a".repeat(32)), invalid: 42 },
-			}),
-		]
-	) {
+	for (const value of [
+		"not-json",
+		"null",
+		"[]",
+		"{}",
+		JSON.stringify({ active: "missing", keys: {} }),
+		JSON.stringify({ active: "one", keys: { one: "short" } }),
+		JSON.stringify({
+			active: "one",
+			keys: { one: btoa("a".repeat(32)), invalid: 42 },
+		}),
+	]) {
 		await assert.rejects(
 			createTokenVault({ TOKEN_KEYRING: secret(value) }).encrypt(
 				"token",

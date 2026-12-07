@@ -25,31 +25,35 @@ const legacyId = "20260910101158_initial";
 const stateSQL =
 	"CREATE TABLE IF NOT EXISTS __account_state (key TEXT PRIMARY KEY, value TEXT NOT NULL)";
 const normalizeSQL = (value: string) =>
-	value.replace(/IF NOT EXISTS/gi, "").replace(/[\s`";]/g, "").toLowerCase();
+	value
+		.replace(/IF NOT EXISTS/gi, "")
+		.replace(/[\s`";]/g, "")
+		.toLowerCase();
 
 /** Adopt only the exact deployed baseline; never replay CREATE TABLE over account data. */
 const adoptLegacyAccount = (
 	storage: DurableObjectStorage,
 	migrations: Record<string, string>,
 ) => {
-	const objects = storage.sql.exec<
-		{ name: string; type: string; sql: string | null }
-	>(
-		"SELECT name,type,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
-	).toArray();
+	const objects = storage.sql
+		.exec<{ name: string; type: string; sql: string | null }>(
+			"SELECT name,type,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'",
+		)
+		.toArray();
 	if (!objects.some(({ name }) => name === "__account_migrations")) return;
 	if (objects.some(({ name }) => name === "__drizzle_migrations")) {
 		throw new Error("Conflicting Google migration journals");
 	}
-	const ids = storage.sql.exec<{ id: string }>(
-		"SELECT id FROM __account_migrations ORDER BY id",
-	).toArray();
+	const ids = storage.sql
+		.exec<{ id: string }>("SELECT id FROM __account_migrations ORDER BY id")
+		.toArray();
 	if (ids.length !== 1 || ids[0]?.id !== legacyId || !migrations[legacyId]) {
 		throw new Error("Unknown legacy Google migrations");
 	}
-	const baseline = migrations[legacyId].split("--> statement-breakpoint").map(
-		(sql) => sql.trim(),
-	).filter(Boolean);
+	const baseline = migrations[legacyId]
+		.split("--> statement-breakpoint")
+		.map((sql) => sql.trim())
+		.filter(Boolean);
 	const expected = [
 		...baseline,
 		stateSQL,
@@ -57,9 +61,13 @@ const adoptLegacyAccount = (
 	];
 	if (
 		objects.length !== expected.length ||
-		objects.some((object) =>
-			object.type !== "table" || !object.sql ||
-			!expected.some((sql) => normalizeSQL(sql) === normalizeSQL(object.sql!))
+		objects.some(
+			(object) =>
+				object.type !== "table" ||
+				!object.sql ||
+				!expected.some(
+					(sql) => normalizeSQL(sql) === normalizeSQL(object.sql!),
+				),
 		)
 	) {
 		throw new Error("Legacy Google schema differs from the deployed baseline");
@@ -92,11 +100,13 @@ export const accountStorage = (storage: DurableObjectStorage) => {
 		grantVersion: number;
 	};
 	const read = <T>(key: string): T | undefined => {
-		const row = storage.sql.exec<{ value: string }>(
-			"SELECT value FROM __account_state WHERE key = ?",
-			key,
-		).toArray()[0];
-		return row ? JSON.parse(row.value) as T : undefined;
+		const row = storage.sql
+			.exec<{ value: string }>(
+				"SELECT value FROM __account_state WHERE key = ?",
+				key,
+			)
+			.toArray()[0];
+		return row ? (JSON.parse(row.value) as T) : undefined;
 	};
 	const assertActive = () => {
 		if (read<boolean>("deleted")) throw new Error("Account has been deleted");
@@ -113,12 +123,12 @@ export const accountStorage = (storage: DurableObjectStorage) => {
 		assertActive();
 		const cursor = storage.sql.exec(
 			query,
-			...values as (string | number | null)[],
+			...(values as (string | number | null)[]),
 		);
 		const results = cursor.toArray() as T[];
-		const changes =
-			storage.sql.exec<{ changes: number }>("SELECT changes() AS changes").one()
-				.changes;
+		const changes = storage.sql
+			.exec<{ changes: number }>("SELECT changes() AS changes")
+			.one().changes;
 		return { results, meta: { changes } };
 	};
 	const runners = new WeakMap<
@@ -147,8 +157,8 @@ export const accountStorage = (storage: DurableObjectStorage) => {
 							throw new Error("Statement belongs to a different account");
 						}
 						return run();
-					})
-				)
+					}),
+				),
 			),
 	};
 	const coordinator = {
@@ -168,9 +178,11 @@ export const accountStorage = (storage: DurableObjectStorage) => {
 				? deletedGrantVersion
 				: read<number>("deleted_grant_version");
 			// Keep only a durable fence: even stale RPC stubs cannot resurrect deleted data.
-			const tables = storage.sql.exec<{ name: string }>(
-				"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('__drizzle_migrations', '__account_state')",
-			).toArray();
+			const tables = storage.sql
+				.exec<{ name: string }>(
+					"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('__drizzle_migrations', '__account_state')",
+				)
+				.toArray();
 			for (const { name } of tables) {
 				storage.sql.exec(`DELETE FROM "${name.replaceAll('"', '""')}"`);
 			}
@@ -191,10 +203,12 @@ export const accountStorage = (storage: DurableObjectStorage) => {
 		assertActive();
 		const existing = read<Removal>("removal");
 		if (
-			existing && (existing.connectionId !== removal.connectionId ||
+			existing &&
+			(existing.connectionId !== removal.connectionId ||
 				existing.ownerId !== removal.ownerId ||
 				existing.grantVersion !== removal.grantVersion)
-		) throw new Error("Account removal identity mismatch");
+		)
+			throw new Error("Account removal identity mismatch");
 		storage.transactionSync(() => {
 			storage.sql.exec(
 				`INSERT OR IGNORE INTO entity_projection_outbox
@@ -230,7 +244,8 @@ export const accountStorage = (storage: DurableObjectStorage) => {
 				!Number.isSafeInteger(grantVersion) ||
 				!Number.isSafeInteger(deletedGrantVersion) ||
 				grantVersion <= (deletedGrantVersion as number)
-			) throw new Error("Account has been deleted");
+			)
+				throw new Error("Account has been deleted");
 			storage.sql.exec(
 				"DELETE FROM __account_state WHERE key IN ('deleted', 'deleted_grant_version')",
 			);
