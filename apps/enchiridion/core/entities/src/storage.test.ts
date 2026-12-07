@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -39,7 +40,7 @@ const fixture = () => {
 	};
 };
 
-Deno.test("initialization migrates before the store seeds locked tags", async () => {
+test("initialization migrates before the store seeds locked tags", async () => {
 	const database = new DatabaseSync(":memory:");
 	const db = drizzle({ client: database });
 	let migrated = false;
@@ -58,7 +59,7 @@ Deno.test("initialization migrates before the store seeds locked tags", async ()
 	}
 });
 
-Deno.test("seeds ten stable bases and locked provider tags", () => {
+test("seeds ten stable bases and locked provider tags", () => {
 	const { database, entities } = fixture();
 	try {
 		const tags = entities.listTags();
@@ -82,7 +83,7 @@ Deno.test("seeds ten stable bases and locked provider tags", () => {
 	}
 });
 
-Deno.test("user inheritance is bounded and inherited field keys are immutable", () => {
+test("user inheritance is bounded and inherited field keys are immutable", () => {
 	const { database, entities } = fixture();
 	try {
 		let parentId: string = BASE_TAGS.person;
@@ -121,7 +122,7 @@ Deno.test("user inheritance is bounded and inherited field keys are immutable", 
 	}
 });
 
-Deno.test("same-root tags compose typed fields and cross-root tags are rejected", () => {
+test("same-root tags compose typed fields and cross-root tags are rejected", () => {
 	const { database, entities } = fixture();
 	try {
 		const engineer = entities.createUserTag({
@@ -176,7 +177,7 @@ Deno.test("same-root tags compose typed fields and cross-root tags are rejected"
 	}
 });
 
-Deno.test("bounded indexed search finds labels and aliases and filters roots", () => {
+test("bounded indexed search finds labels and aliases and filters roots", () => {
 	const { database, entities } = fixture();
 	try {
 		const person = entities.createEntity({
@@ -206,7 +207,7 @@ Deno.test("bounded indexed search finds labels and aliases and filters roots", (
 	}
 });
 
-Deno.test("projection batches are idempotent and user values override preferred scalar sources", () => {
+test("projection batches are idempotent and user values override preferred scalar sources", () => {
 	const { database, entities } = fixture();
 	try {
 		const google = {
@@ -321,7 +322,7 @@ Deno.test("projection batches are idempotent and user values override preferred 
 	}
 });
 
-Deno.test("tombstones scrub source data and hide source-only entities until reactivation", () => {
+test("tombstones scrub source data and hide source-only entities until reactivation", () => {
 	const { database, entities } = fixture();
 	try {
 		const active = {
@@ -397,7 +398,7 @@ Deno.test("tombstones scrub source data and hide source-only entities until reac
 	}
 });
 
-Deno.test("merges retain redirects and every mutation has provenance", () => {
+test("merges retain redirects and every mutation has provenance", () => {
 	const { database, entities } = fixture();
 	try {
 		const left = entities.createEntity({
@@ -464,7 +465,7 @@ Deno.test("merges retain redirects and every mutation has provenance", () => {
 	}
 });
 
-Deno.test("Supertag management reports inherited origins and archives with reviewed impact", () => {
+test("Supertag management reports inherited origins and archives with reviewed impact", () => {
 	const { database, entities } = fixture();
 	try {
 		const role = entities.createUserTag({
@@ -548,7 +549,7 @@ Deno.test("Supertag management reports inherited origins and archives with revie
 	}
 });
 
-Deno.test("tasks are canonical entities with durable idempotent creation and revision conflicts", () => {
+test("tasks are canonical entities with durable idempotent creation and revision conflicts", () => {
 	const { database, entities } = fixture();
 	try {
 		const input = {
@@ -606,7 +607,7 @@ Deno.test("tasks are canonical entities with durable idempotent creation and rev
 	}
 });
 
-Deno.test("tasks exclude imported entities and enforce owner-local references and valid dates", () => {
+test("tasks exclude imported entities and enforce owner-local references and valid dates", () => {
 	const { database, entities } = fixture();
 	try {
 		const imported = entities.createEntity({
@@ -669,7 +670,7 @@ Deno.test("tasks exclude imported entities and enforce owner-local references an
 	}
 });
 
-Deno.test("task pages preserve every task and receipts survive store restart", () => {
+test("task pages preserve every task and receipts survive store restart", () => {
 	const { database, entities } = fixture();
 	try {
 		for (let i = 1; i <= 3; i++) {
@@ -698,7 +699,7 @@ Deno.test("task pages preserve every task and receipts survive store restart", (
 	}
 });
 
-Deno.test("task request IDs and entity links stay isolated between owner stores", () => {
+test("task request IDs and entity links stay isolated between owner stores", () => {
 	const alice = fixture(), bob = fixture();
 	try {
 		const requestId = "abcdefab-1234-4234-8234-abcdefabcdef";
@@ -724,7 +725,7 @@ Deno.test("task request IDs and entity links stay isolated between owner stores"
 	}
 });
 
-Deno.test("field metadata updates require defining user tag and atomic schema revision", () => {
+test("field metadata updates require defining user tag and atomic schema revision", () => {
 	const { database, entities } = fixture();
 	try {
 		const tag = entities.createUserTag({
@@ -826,7 +827,7 @@ Deno.test("field metadata updates require defining user tag and atomic schema re
 	}
 });
 
-Deno.test("field option updates preserve stored values and validate retained defaults", () => {
+test("field option updates preserve stored values and validate retained defaults", () => {
 	const { database, entities } = fixture();
 	try {
 		const tag = entities.createUserTag({
@@ -883,7 +884,7 @@ Deno.test("field option updates preserve stored values and validate retained def
 	}
 });
 
-Deno.test("required field changes check descendants and default removal rolls back safely", () => {
+test("required field changes check descendants and default removal rolls back safely", () => {
 	const { database, entities } = fixture();
 	try {
 		const tag = entities.createUserTag({

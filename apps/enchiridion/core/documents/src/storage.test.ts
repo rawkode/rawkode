@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
@@ -39,7 +40,7 @@ const noteWithEntities = (...entities: unknown[]) => ({
 	content: [{ type: "paragraph", content: entities }],
 });
 
-Deno.test("capture feed only discovers captures in the owning store", () => {
+test("capture feed only discovers captures in the owning store", () => {
 	const alice = fixture(), bob = fixture();
 	try {
 		alice.documents.save(
@@ -66,7 +67,7 @@ Deno.test("capture feed only discovers captures in the owning store", () => {
 	}
 });
 
-Deno.test("large shared notes roundtrip Unicode through bounded chunks and replace atomically", () => {
+test("large shared notes roundtrip Unicode through bounded chunks and replace atomically", () => {
 	const { database, documents } = fixture();
 	try {
 		const large = note("🌍".repeat(800_000));
@@ -93,7 +94,7 @@ Deno.test("large shared notes roundtrip Unicode through bounded chunks and repla
 	}
 });
 
-Deno.test("failed chunk writes roll back metadata and previous document content", () => {
+test("failed chunk writes roll back metadata and previous document content", () => {
 	const { database, documents } = fixture();
 	try {
 		documents.save("today", note("Preserved"), null);
@@ -110,7 +111,7 @@ Deno.test("failed chunk writes roll back metadata and previous document content"
 	}
 });
 
-Deno.test("reading today's draft does not persist a document, first edit creates revision one", () => {
+test("reading today's draft does not persist a document, first edit creates revision one", () => {
 	const { database, documents } = fixture();
 	try {
 		assert.equal(documents.get("daily:2026-09-10"), null);
@@ -126,7 +127,7 @@ Deno.test("reading today's draft does not persist a document, first edit creates
 	}
 });
 
-Deno.test("event feeds list instance notes by owner and prefix", () => {
+test("event feeds list instance notes by owner and prefix", () => {
 	const { database, documents } = fixture();
 	try {
 		documents.save(
@@ -166,7 +167,7 @@ Deno.test("event feeds list instance notes by owner and prefix", () => {
 	}
 });
 
-Deno.test("canonical entity backlinks are deduplicated and replaced with the document", () => {
+test("canonical entity backlinks are deduplicated and replaced with the document", () => {
 	const { database, documents } = fixture();
 	const first = "11111111-1111-4111-8111-111111111111";
 	const second = "22222222-2222-4222-8222-222222222222";
@@ -203,7 +204,7 @@ Deno.test("canonical entity backlinks are deduplicated and replaced with the doc
 	}
 });
 
-Deno.test("legacy provider references remain portable but are not canonical backlinks", () => {
+test("legacy provider references remain portable but are not canonical backlinks", () => {
 	const { database, documents } = fixture();
 	try {
 		const legacy = {
@@ -233,7 +234,7 @@ Deno.test("legacy provider references remain portable but are not canonical back
 	}
 });
 
-Deno.test("failed document writes preserve the previous backlink set", () => {
+test("failed document writes preserve the previous backlink set", () => {
 	const { database, documents } = fixture();
 	const entityId = "33333333-3333-4333-8333-333333333333";
 	try {
@@ -251,7 +252,7 @@ Deno.test("failed document writes preserve the previous backlink set", () => {
 	}
 });
 
-Deno.test("concurrent revision snapshots cannot overwrite the winning edit", () => {
+test("concurrent revision snapshots cannot overwrite the winning edit", () => {
 	const { database, documents } = fixture();
 	try {
 		documents.save("today", note("Initial"), null);
@@ -284,7 +285,7 @@ Deno.test("concurrent revision snapshots cannot overwrite the winning edit", () 
 	}
 });
 
-Deno.test("owner stores isolate same document ID and reject invalid writes", () => {
+test("owner stores isolate same document ID and reject invalid writes", () => {
 	const first = fixture();
 	const second = fixture();
 	try {

@@ -1,6 +1,7 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { chatDelegation, parseChatInput, runChat } from "../src/chat.ts";
-Deno.test("typed conversation preserves untrusted roles and rejects privileged or excessive input", () => {
+test("typed conversation preserves untrusted roles and rejects privileged or excessive input", () => {
 	const input = parseChatInput({
 		message: "What is next?",
 		history: [{ role: "user", content: "My tasks" }, {
@@ -31,7 +32,7 @@ Deno.test("typed conversation preserves untrusted roles and rejects privileged o
 		]
 	) assert.throws(() => parseChatInput(body));
 });
-Deno.test("typed execution deadline aborts tools and never retries uncertain work", async () => {
+test("typed execution deadline aborts tools and never retries uncertain work", async () => {
 	let calls = 0;
 	let signal: AbortSignal | undefined;
 	await assert.rejects(
@@ -50,7 +51,7 @@ Deno.test("typed execution deadline aborts tools and never retries uncertain wor
 	assert.equal(calls, 1);
 	assert.equal(signal?.aborted, true);
 });
-Deno.test("typed execution accepts a completed answer and cancels its remaining capabilities", async () => {
+test("typed execution accepts a completed answer and cancels its remaining capabilities", async () => {
 	let signal: AbortSignal | undefined;
 	const text = await runChat(
 		{ message: "What next?", history: [] },

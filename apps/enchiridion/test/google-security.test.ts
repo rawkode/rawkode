@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type {
 	Connection,
@@ -52,7 +53,7 @@ const createFixture = (connections: Connection[]) => {
 	return { api: createAccountApi(env, "alice"), reads: () => reads };
 };
 
-Deno.test("Google cached APIs reject connections owned by another user before database access", async () => {
+test("Google cached APIs reject connections owned by another user before database access", async () => {
 	const { api, reads } = createFixture([{ ...connection, ownerId: "bob" }]);
 	assert.deepEqual(await api.listConnections(), []);
 	await assert.rejects(() => api.listEvents(connection.id), /not authorized/);
@@ -64,7 +65,7 @@ Deno.test("Google cached APIs reject connections owned by another user before da
 	assert.equal(reads(), 0);
 });
 
-Deno.test("Google cached APIs reject removed scopes before database access", async () => {
+test("Google cached APIs reject removed scopes before database access", async () => {
 	const { api, reads } = createFixture([{ ...connection, scopes: [] }]);
 	await assert.rejects(
 		() => api.listEvents(connection.id),
@@ -98,7 +99,7 @@ Deno.test("Google cached APIs reject removed scopes before database access", asy
 	assert.equal(reads(), 0);
 });
 
-Deno.test("Google cached events reject revoked grants and disconnected or different-provider connections", async () => {
+test("Google cached events reject revoked grants and disconnected or different-provider connections", async () => {
 	for (
 		const connections of [[], [{
 			...connection,

@@ -1,10 +1,11 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { testDatabase } from "./legacy/d1.ts";
 import { createAdminApi } from "../integrations/oauth/src/admin.ts";
 import { createIntegrationApi } from "../integrations/oauth/src/tokens.ts";
 import type { OAuthEnv } from "../integrations/oauth/src/env.ts";
 
-Deno.test("cleanup proof is owner/provider scoped and works without a grant or connected status", async () => {
+test("cleanup proof is owner/provider scoped and works without a grant or connected status", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/oauth/migrations",
 	);
@@ -100,7 +101,7 @@ Deno.test("cleanup proof is owner/provider scoped and works without a grant or c
 	}
 });
 
-Deno.test("cleanup proof rejects a credential rotated while the database lookup was pending", async () => {
+test("cleanup proof rejects a credential rotated while the database lookup was pending", async () => {
 	const old = "old-google-cleanup-credential-01234567890123456789";
 	let current = old;
 	const env = {

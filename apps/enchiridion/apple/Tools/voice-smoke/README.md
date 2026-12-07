@@ -38,8 +38,7 @@ secrets in source files, CLI arguments, screenshots, or output logs:
   tools or sideband implementation. It is useful only to isolate provider audio.
 
 ```sh
-deno run --allow-read --allow-write=/tmp/ench-voice-evidence --allow-env=VOICE_TEST_ORIGIN,VOICE_TEST_COOKIE,OPENAI_API_KEY --allow-net \
-  apple/Tools/voice-smoke/server.ts /tmp/ench-voice-input.wav /tmp/ench-voice-evidence
+bun apple/Tools/voice-smoke/server.ts /tmp/ench-voice-input.wav /tmp/ench-voice-evidence
 ```
 
 Open the printed loopback URL in Chrome or Firefox. Click **Run test** to create

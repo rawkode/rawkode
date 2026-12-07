@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { execute, parse } from "graphql";
 import { composeSchema } from "../api/src/schema.ts";
 import type { GitHubPage } from "@enchiridion/oauth-client/github";
@@ -9,7 +10,7 @@ import {
 	loadGitHubActivityResult,
 } from "../integrations/github/graphql.ts";
 
-Deno.test("activity shares a session across pages and returns completed rows when a page hangs", async () => {
+test("activity shares a session across pages and returns completed rows when a page hangs", async () => {
 	let sessions = 0;
 	let consumed = 0;
 	let disposed = 0;
@@ -88,7 +89,7 @@ const activityFixture = (
 	} as unknown as ApiContext;
 	return { context, calls: () => pageCalls };
 };
-Deno.test("activity marks provider page errors partial while preserving completed rows", async () => {
+test("activity marks provider page errors partial while preserving completed rows", async () => {
 	const { context } = activityFixture((page) =>
 		page === 1
 			? Promise.resolve({ items: [sampleEvent], nextPage: 2 })
@@ -98,7 +99,7 @@ Deno.test("activity marks provider page errors partial while preserving complete
 	assert.equal(result.partial, true);
 	assert.equal(result.rows[0]?.title, "Saved partial event");
 });
-Deno.test("activity connection failures and exhausted budgets are partial, empty success is complete", async () => {
+test("activity connection failures and exhausted budgets are partial, empty success is complete", async () => {
 	const failure = activityFixture(
 		() => Promise.resolve({ items: [], nextPage: null }),
 		() => Promise.reject(new Error("Grant unavailable")),
@@ -131,7 +132,7 @@ Deno.test("activity connection failures and exhausted budgets are partial, empty
 		partial: false,
 	});
 });
-Deno.test("activity pagination cap marks truncated success partial", async () => {
+test("activity pagination cap marks truncated success partial", async () => {
 	const fixture = activityFixture((page) =>
 		Promise.resolve({ items: [], nextPage: page + 1 })
 	);
@@ -141,7 +142,7 @@ Deno.test("activity pagination cap marks truncated success partial", async () =>
 	});
 	assert.equal(fixture.calls(), 5);
 });
-Deno.test("GraphQL activity rows and partial metadata share one provider request", async () => {
+test("GraphQL activity rows and partial metadata share one provider request", async () => {
 	const fixture = activityFixture(() =>
 		Promise.resolve({ items: [sampleEvent], nextPage: null })
 	);
@@ -169,7 +170,7 @@ Deno.test("GraphQL activity rows and partial metadata share one provider request
 	assert.equal(fixture.calls(), 1);
 });
 
-Deno.test("activity account session failure is partial and keeps another account's rows", async () => {
+test("activity account session failure is partial and keeps another account's rows", async () => {
 	let sessions = 0;
 	const context = {
 		identity: { ownerId: "owner" },

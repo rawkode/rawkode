@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type {
 	Connection,
@@ -73,7 +74,7 @@ const fixture = (connections = [connection]) => {
 	};
 };
 
-Deno.test("GitHub rejects other owners/providers and invalid repository paths before token access", async () => {
+test("GitHub rejects other owners/providers and invalid repository paths before token access", async () => {
 	for (
 		const connections of [[], [{ ...connection, ownerId: "bob" }], [{
 			...connection,
@@ -102,7 +103,7 @@ Deno.test("GitHub rejects other owners/providers and invalid repository paths be
 	assert.equal(tokenCalls(), 0);
 });
 
-Deno.test("GitHub reads fixed API routes, protects credentials, and preserves bounded pagination", async () => {
+test("GitHub reads fixed API routes, protects credentials, and preserves bounded pagination", async () => {
 	const { api, tokenCalls, requestedScopes } = fixture();
 	const originalFetch = globalThis.fetch;
 	const paths: string[] = [];
@@ -169,7 +170,7 @@ Deno.test("GitHub reads fixed API routes, protects credentials, and preserves bo
 	}
 });
 
-Deno.test("GitHub does not publish results after grant revocation or expose upstream errors", async () => {
+test("GitHub does not publish results after grant revocation or expose upstream errors", async () => {
 	const { api, revoke } = fixture();
 	const originalFetch = globalThis.fetch;
 	globalThis.fetch = () => {
@@ -195,7 +196,7 @@ Deno.test("GitHub does not publish results after grant revocation or expose upst
 	}
 });
 
-Deno.test("GitHub activity hydrates sparse titles and checks revocation after enrichment", async () => {
+test("GitHub activity hydrates sparse titles and checks revocation after enrichment", async () => {
 	const originalFetch = globalThis.fetch;
 	for (const revokeDuringHydration of [false, true]) {
 		const { api, revoke } = fixture();
@@ -232,7 +233,7 @@ Deno.test("GitHub activity hydrates sparse titles and checks revocation after en
 			} else {
 				const page = await api.listActivity(connection.id);
 				assert.equal(
-					((page.items[0]?.payload as Record<string, unknown>)
+					((page.items[0].payload as Record<string, unknown>)
 						.pull_request as Record<string, unknown>).title,
 					"A meaningful pull request",
 				);

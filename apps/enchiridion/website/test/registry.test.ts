@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	createCanonicalEntity,
@@ -7,7 +8,7 @@ import {
 } from "../src/editor/registry.ts";
 import { canonicalEntityInsertion } from "../src/editor/entityComposer.ts";
 
-Deno.test("integration registry searches return canonical references only", async () => {
+test("integration registry searches return canonical references only", async () => {
 	const originalFetch = globalThis.fetch;
 	globalThis.fetch = (_input, init) => {
 		const body = JSON.parse(String(init?.body));
@@ -46,7 +47,7 @@ Deno.test("integration registry searches return canonical references only", asyn
 	}
 });
 
-Deno.test("external insertion accepts canonical references and rejects legacy provider refs", () => {
+test("external insertion accepts canonical references and rejects legacy provider refs", () => {
 	const canonical = {
 		version: 1 as const,
 		entityId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -64,7 +65,7 @@ Deno.test("external insertion accepts canonical references and rejects legacy pr
 		}), /canonical entity/i);
 });
 
-Deno.test("canonical editor search forwards the Person scope and cancellation signal", async () => {
+test("canonical editor search forwards the Person scope and cancellation signal", async () => {
 	const originalFetch = globalThis.fetch;
 	const controller = new AbortController();
 	globalThis.fetch = (_input, init) => {
@@ -103,7 +104,7 @@ Deno.test("canonical editor search forwards the Person scope and cancellation si
 	}
 });
 
-Deno.test("canonical quick-create uses a chosen Supertag and no field values", async () => {
+test("canonical quick-create uses a chosen Supertag and no field values", async () => {
 	const originalFetch = globalThis.fetch;
 	let calls = 0;
 	globalThis.fetch = (_input, init) => {

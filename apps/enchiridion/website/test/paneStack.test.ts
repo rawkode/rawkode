@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	createPaneNavigator,
@@ -18,7 +19,7 @@ const second: PaneDescriptor = {
 	id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
 };
 
-Deno.test("pane URL codec preserves a validated root and repeated entity panes", () => {
+test("pane URL codec preserves a validated root and repeated entity panes", () => {
 	const params = paneSearchParams(
 		new URLSearchParams("view=today&pane=stale"),
 		[root, first, second],
@@ -34,7 +35,7 @@ Deno.test("pane URL codec preserves a validated root and repeated entity panes",
 	});
 });
 
-Deno.test("pane URL codec rejects missing roots, invalid order, duplicates, and bounds", () => {
+test("pane URL codec rejects missing roots, invalid order, duplicates, and bounds", () => {
 	for (
 		const values of [
 			[],
@@ -64,7 +65,7 @@ Deno.test("pane URL codec rejects missing roots, invalid order, duplicates, and 
 	});
 });
 
-Deno.test("pane navigation truncates from the source and distinguishes push from pop", async () => {
+test("pane navigation truncates from the source and distinguishes push from pop", async () => {
 	const commits: { panes: readonly PaneDescriptor[]; mode: PaneHistoryMode }[] =
 		[];
 	const navigator = createPaneNavigator([root, first], {
@@ -78,7 +79,7 @@ Deno.test("pane navigation truncates from the source and distinguishes push from
 	assert.equal(commits[1]?.mode, "pop");
 });
 
-Deno.test("failed editor flush leaves pane and history state unchanged", async () => {
+test("failed editor flush leaves pane and history state unchanged", async () => {
 	let commits = 0;
 	const navigator = createPaneNavigator([root, first], {
 		prepareForTransition: () => Promise.resolve(false),
@@ -89,7 +90,7 @@ Deno.test("failed editor flush leaves pane and history state unchanged", async (
 	assert.equal(commits, 0);
 });
 
-Deno.test("rapid navigation is serialized and the latest same-source intent wins", async () => {
+test("rapid navigation is serialized and the latest same-source intent wins", async () => {
 	const releases: (() => void)[] = [];
 	const commits: string[][] = [];
 	const navigator = createPaneNavigator([root], {
@@ -112,7 +113,7 @@ Deno.test("rapid navigation is serialized and the latest same-source intent wins
 	]);
 });
 
-Deno.test("context panes round-trip with a validated calendar date and event notes", () => {
+test("context panes round-trip with a validated calendar date and event notes", () => {
 	const contexts: PaneDescriptor[] = [root, {
 		kind: "events",
 		id: "2026-09-10",
@@ -139,7 +140,7 @@ Deno.test("context panes round-trip with a validated calendar date and event not
 	}
 });
 
-Deno.test("context navigation uses save gate and restores the parent document", async () => {
+test("context navigation uses save gate and restores the parent document", async () => {
 	let saved = false;
 	const navigator = createPaneNavigator([root], {
 		prepareForTransition: () => Promise.resolve(saved),

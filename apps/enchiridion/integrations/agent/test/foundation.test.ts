@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	fetchVoiceSession,
@@ -26,7 +27,7 @@ const request = (body: unknown = input, origin = env.WEBSITE_ORIGIN) =>
 const authenticated = () =>
 	Promise.resolve({ ownerId: "access:alice", email: "owner@example.com" });
 
-Deno.test("session broker authenticates and enforces same-origin before spending", async () => {
+test("session broker authenticates and enforces same-origin before spending", async () => {
 	let reservations = 0;
 	const dependencies = {
 		authenticate: () => Promise.resolve(null),
@@ -49,7 +50,7 @@ Deno.test("session broker authenticates and enforces same-origin before spending
 	);
 	assert.equal(reservations, 0);
 });
-Deno.test("session broker fixes provider configuration and returns only transport fields", async () => {
+test("session broker fixes provider configuration and returns only transport fields", async () => {
 	const outcomes: SessionOutcome[] = [];
 	const response = await fetchVoiceSession(request(), env, {
 		authenticate: authenticated,
@@ -93,7 +94,7 @@ Deno.test("session broker fixes provider configuration and returns only transpor
 	assert.equal(response.headers.get("Cache-Control"), "no-store");
 	assert.deepEqual(outcomes, [{ state: "created", sessionID: "live_123" }]);
 });
-Deno.test("request cannot inject owner, model or oversized SDP", async () => {
+test("request cannot inject owner, model or oversized SDP", async () => {
 	let reserved = false;
 	for (
 		const body of [{ ...input, ownerID: "victim" }, {
@@ -112,7 +113,7 @@ Deno.test("request cannot inject owner, model or oversized SDP", async () => {
 	}
 	assert.equal(reserved, false);
 });
-Deno.test("provider failure records unknown without leaking payload or retrying", async () => {
+test("provider failure records unknown without leaking payload or retrying", async () => {
 	const outcomes: SessionOutcome[] = [];
 	let calls = 0;
 	const response = await fetchVoiceSession(request(), env, {
@@ -135,7 +136,7 @@ Deno.test("provider failure records unknown without leaking payload or retrying"
 	assert.ok(!(await response.text()).includes("secret detail"));
 	assert.deepEqual(outcomes, [{ state: "unknown" }]);
 });
-Deno.test("typed day capability binds owner and checks revocation after read", async () => {
+test("typed day capability binds owner and checks revocation after read", async () => {
 	let grant: AgentGrant | null = {
 		ownerID: "alice",
 		grantID: "grant",
@@ -169,7 +170,7 @@ Deno.test("typed day capability binds owner and checks revocation after read", a
 	);
 	assert.equal(reads, 1);
 });
-Deno.test("typed day capability rejects invalid dates, foreign identity arguments and call floods", async () => {
+test("typed day capability rejects invalid dates, foreign identity arguments and call floods", async () => {
 	let reads = 0;
 	const capability = createDayCapabilities("alice", "grant", {
 		currentGrant: () =>
@@ -217,7 +218,7 @@ Deno.test("typed day capability rejects invalid dates, foreign identity argument
 	assert.equal(reads, 1);
 });
 
-Deno.test("briefing strips internal fields from every output level and validates permitted fields", async () => {
+test("briefing strips internal fields from every output level and validates permitted fields", async () => {
 	const raw = {
 		date: "2026-09-13",
 		timeZone: "UTC",
@@ -270,7 +271,7 @@ Deno.test("briefing strips internal fields from every output level and validates
 		/Invalid briefing result/,
 	);
 });
-Deno.test("post-creation permission failure cannot downgrade known session receipt", async () => {
+test("post-creation permission failure cannot downgrade known session receipt", async () => {
 	const outcomes: SessionOutcome[] = [];
 	let checks = 0;
 	const response = await fetchVoiceSession(request(), env, {
@@ -298,7 +299,7 @@ Deno.test("post-creation permission failure cannot downgrade known session recei
 	assert.deepEqual(outcomes, [{ state: "created", sessionID: "live_known" }]);
 });
 
-Deno.test("only explicit provider client rejections release the reservation", async () => {
+test("only explicit provider client rejections release the reservation", async () => {
 	for (
 		const [status, body, expected] of [
 			[400, { error: { code: "model_not_found" } }, "rejected"],
@@ -329,7 +330,7 @@ Deno.test("only explicit provider client rejections release the reservation", as
 	}
 });
 
-Deno.test("voice resume supplies validated history as messages to provider and sideband", async () => {
+test("voice resume supplies validated history as messages to provider and sideband", async () => {
 	const history = [{ role: "user", content: "Create a task called Ship" }, {
 		role: "assistant",
 		content: "When is it due?",

@@ -1,6 +1,6 @@
 # Enchiridion
 
-A Deno workspace of Cloudflare Workers, deployed with Alchemy v2.
+A Bun workspace of Cloudflare Workers, deployed with Alchemy v2.
 
 | Worker                            | Responsibility                                                                             | Deployment                       |
 | --------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------- |
@@ -23,26 +23,30 @@ Secrets Store.
 
 ## Development
 
-Install Deno 2.9+ and Node 22.15+ (Node 24+ recommended). Run from
+Install Bun 1.4.4 (pinned by `packageManager` in `package.json`) and Node 22.15+
+(Node 24+ recommended). Run from
 `apps/enchiridion`:
 
 ```sh
-deno install
-deno task verify
-deno task build
-deno task smoke
-deno task smoke:website
+bun install
+bun run verify
+bun run build
+bun run smoke
+bun run smoke:website
 ```
 
-Deno manages dependencies with `deno.lock`, runs TypeScript checks, formats and
-lints the code, and runs tests. Node runs Alchemy's published CLI and local
-Worker runtime, which support Node/Bun rather than Deno. The pinned Alchemy
+Bun manages dependencies with `bun.lock` and runs the scripts and tests.
+TypeScript checks run with `tsc`, `astro check` and `vue-tsc`; Biome formats and
+lints the code. Tests run with `bun test` and are not type-checked: Bun's global
+`fetch` type differs from the Workers one the fetch mocks are written against.
+Node runs Alchemy's published CLI, its local Worker runtime and the build
+scripts. The pinned Alchemy
 version is `2.0.0-beta.76`, with Effect `4.0.0-rc.112`. Drizzle Kit and ORM are
 pinned to `1.0.0-rc.4`, whose timestamp-directory migration format is supported
 by Alchemy.
 
-The small `package.json` files provide Node-compatible workspace resolution for
-Alchemy's bundler. They do not introduce a second package manager or lockfile.
+Each workspace member has a `package.json`; the root lists them under
+`workspaces`.
 The lint configuration excludes `no-slow-types`, a JSR publishing requirement;
 these Worker packages are not being published to JSR.
 
@@ -70,11 +74,11 @@ Run from `apps/enchiridion` with 1Password authentication available to cuenv.
 The configured Cloudflare token must cover the account that owns both zones:
 
 ```sh
-cuenv -e development exec -- deno task plan --stage development
-cuenv -e development exec -- deno task deploy --stage development
+cuenv -e development exec -- bun run plan --stage development
+cuenv -e development exec -- bun run deploy --stage development
 # Production:
-cuenv -e production exec -- deno task plan --stage production
-cuenv -e production exec -- deno task deploy --stage production
+cuenv -e production exec -- bun run plan --stage production
+cuenv -e production exec -- bun run deploy --stage production
 ```
 
 The account must have Cloudflare Zero Trust enabled with a working identity
@@ -261,13 +265,13 @@ Each database-owning Worker has `schema.ts`, `drizzle.config.ts`, and
 deploying it:
 
 ```sh
-deno task db:generate
+bun run db:generate
 # Or generate a named migration for one Worker:
-deno task db:generate:oauth --name add_oauth_field
-deno task db:generate:google --name add_google_field
-deno task verify
-deno task smoke
-cuenv -e production exec -- deno task deploy --stage production
+bun run db:generate:oauth --name add_oauth_field
+bun run db:generate:google --name add_google_field
+bun run verify
+bun run smoke
+cuenv -e production exec -- bun run deploy --stage production
 ```
 
 Check in Drizzle's generated `migration.sql` and `snapshot.json` files together.

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { parse, validate } from "graphql";
 import { composeSchema } from "../../../api/src/schema.ts";
@@ -16,13 +17,13 @@ const request = new Request(config.WEBSITE_ORIGIN, {
 });
 const options = { authenticate: () => Promise.resolve(identity) };
 const signal = () => new AbortController().signal;
-Deno.test("voice graph fixed queries match deployed schema", () => {
+test("voice graph fixed queries match deployed schema", () => {
 	const { schema } = composeSchema([entitiesGraphql, documentsGraphql]);
 	for (const query of Object.values(graphReadQueries)) {
 		assert.deepEqual(validate(schema, parse(query)), []);
 	}
 });
-Deno.test("voice graph binds verified owner and strips extra metadata", async () => {
+test("voice graph binds verified owner and strips extra metadata", async () => {
 	let calls = 0;
 	const read = await createApiGraphReader(request, config, {
 		fetch: (req) => {
@@ -67,7 +68,7 @@ Deno.test("voice graph binds verified owner and strips extra metadata", async ()
 	assert.equal(JSON.stringify(result).includes("credential"), false);
 	assert.equal(calls, 1);
 });
-Deno.test("voice graph refuses crossowner API response and GraphQL partial errors", async () => {
+test("voice graph refuses crossowner API response and GraphQL partial errors", async () => {
 	for (
 		const response of [{ data: { me: { id: "access:bob", entities: [] } } }, {
 			data: { me: { id: identity.ownerId, entities: [] } },
@@ -82,7 +83,7 @@ Deno.test("voice graph refuses crossowner API response and GraphQL partial error
 		);
 	}
 });
-Deno.test("voice notes expose plain text only and preserve truncation", async () => {
+test("voice notes expose plain text only and preserve truncation", async () => {
 	const read = await createApiGraphReader(request, config, {
 		fetch: () =>
 			Promise.resolve(Response.json({
@@ -117,7 +118,7 @@ Deno.test("voice notes expose plain text only and preserve truncation", async ()
 	assert.equal(result.document.text.length, 8000);
 	assert.equal(JSON.stringify(result).includes("sensitive"), false);
 });
-Deno.test("voice graph does not dispatch a cancelled request and bounds hung bindings", async () => {
+test("voice graph does not dispatch a cancelled request and bounds hung bindings", async () => {
 	let calls = 0;
 	const read = await createApiGraphReader(request, config, {
 		fetch: () => {

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import {
 	layoutDayEvents,
 	type TodayEvent,
@@ -17,7 +18,7 @@ const event = (id: string, start: string, end: string): TodayEvent => ({
 const assert = (condition: boolean, message: string) => {
 	if (!condition) throw new Error(message);
 };
-Deno.test("calendar allocates columns across transitive overlaps and releases them for adjacent events", () => {
+test("calendar allocates columns across transitive overlaps and releases them for adjacent events", () => {
 	const slots = layoutDayEvents([
 		event("a", "2026-09-12T10:00:00", "2026-09-12T11:00:00"),
 		event("b", "2026-09-12T10:30:00", "2026-09-12T11:30:00"),
@@ -33,7 +34,7 @@ Deno.test("calendar allocates columns across transitive overlaps and releases th
 		"transitive overlap group shares width",
 	);
 });
-Deno.test("calendar clips spanning events and excludes all-day or unrelated days", () => {
+test("calendar clips spanning events and excludes all-day or unrelated days", () => {
 	const slots = layoutDayEvents([
 		event("overnight", "2026-09-11T23:00:00", "2026-09-12T01:00:00"),
 		event("late", "2026-09-12T23:00:00", "2026-09-13T02:00:00"),
@@ -53,7 +54,7 @@ Deno.test("calendar clips spanning events and excludes all-day or unrelated days
 		"overnight end clipped",
 	);
 });
-Deno.test("short appointments reserve their rendered height when allocating columns", () => {
+test("short appointments reserve their rendered height when allocating columns", () => {
 	const slots = layoutDayEvents([
 		event("a", "2026-09-12T10:00:00", "2026-09-12T10:15:00"),
 		event("b", "2026-09-12T10:15:00", "2026-09-12T10:30:00"),

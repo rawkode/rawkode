@@ -1,24 +1,25 @@
+import { expect, test } from "bun:test";
+import { readdir } from "node:fs/promises";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { expect } from "expect";
 import {
 	accountStorage,
 	migrateAccount,
 } from "../integrations/google/src/storage.ts";
 
 const initialId = "20260910101158_initial";
-const initialSQL = await Deno.readTextFile(
+const initialSQL = await Bun.file(
 	new URL(
 		`../integrations/google/migrations/${initialId}/migration.sql`,
 		import.meta.url,
 	),
-);
+).text();
 const migrationConfig = { migrations: { [initialId]: initialSQL } };
 const migrationRoot = new URL(
 	"../integrations/google/migrations/",
 	import.meta.url,
 );
-const migrationEntries = (await Array.fromAsync(Deno.readDir(migrationRoot)))
-	.filter((entry) => entry.isDirectory && /^\d{14}_/.test(entry.name))
+const migrationEntries = (await readdir(migrationRoot, { withFileTypes: true }))
+	.filter((entry) => entry.isDirectory() && /^\d{14}_/.test(entry.name))
 	.sort((left, right) => left.name.localeCompare(right.name));
 const allMigrationConfig = {
 	migrations: Object.fromEntries(
@@ -26,9 +27,9 @@ const allMigrationConfig = {
 			entry,
 		) => [
 			entry.name,
-			await Deno.readTextFile(
+			await Bun.file(
 				new URL(`${entry.name}/migration.sql`, migrationRoot),
-			),
+			).text(),
 		])),
 	),
 };
@@ -76,7 +77,7 @@ const storageFixture = () => {
 	return { sqlite, storage };
 };
 
-Deno.test("account SQLite migrations are idempotent and record batches roll back atomically", async () => {
+test("account SQLite migrations are idempotent and record batches roll back atomically", async () => {
 	const { sqlite, storage } = storageFixture();
 	try {
 		migrateAccount(storage, migrationConfig);
@@ -118,7 +119,7 @@ Deno.test("account SQLite migrations are idempotent and record batches roll back
 	}
 });
 
-Deno.test("account deletion clears all personal data and fences stale writes, alarms and restarts", async () => {
+test("account deletion clears all personal data and fences stale writes, alarms and restarts", async () => {
 	const { sqlite, storage } = storageFixture();
 	try {
 		migrateAccount(storage, migrationConfig);
@@ -166,7 +167,7 @@ Deno.test("account deletion clears all personal data and fences stale writes, al
 	}
 });
 
-Deno.test("account removal durably stages contact tombstones before personal data is wiped", async () => {
+test("account removal durably stages contact tombstones before personal data is wiped", async () => {
 	const { sqlite, storage } = storageFixture();
 	try {
 		migrateAccount(storage, allMigrationConfig);
@@ -226,7 +227,7 @@ const seedLegacy = (sqlite: DatabaseSync) => {
 	);
 	sqlite.exec("INSERT INTO __account_state VALUES ('deleted','true')");
 };
-Deno.test("legacy baseline adoption preserves contacts and deletion fence without replay", () => {
+test("legacy baseline adoption preserves contacts and deletion fence without replay", () => {
 	const { sqlite, storage } = storageFixture();
 	try {
 		seedLegacy(sqlite);
@@ -246,7 +247,7 @@ Deno.test("legacy baseline adoption preserves contacts and deletion fence withou
 		sqlite.close();
 	}
 });
-Deno.test("legacy adoption refuses unknown journals and divergent schemas without altering data", () => {
+test("legacy adoption refuses unknown journals and divergent schemas without altering data", () => {
 	for (
 		const change of [
 			"UPDATE __account_migrations SET id='unknown'",
@@ -273,7 +274,7 @@ Deno.test("legacy adoption refuses unknown journals and divergent schemas withou
 	}
 });
 
-Deno.test("failed upgrade rolls legacy adoption back with account data intact", () => {
+test("failed upgrade rolls legacy adoption back with account data intact", () => {
 	const { sqlite, storage } = storageFixture();
 	try {
 		seedLegacy(sqlite);

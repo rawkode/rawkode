@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { parse, validate } from "graphql";
 import { composeSchema } from "../../../api/src/schema.ts";
@@ -55,7 +56,7 @@ const envelope = (date = "2026-03-29", timeZone = "Europe/London") => ({
 		},
 	},
 });
-Deno.test("day query validates against the real integration schema", () => {
+test("day query validates against the real integration schema", () => {
 	for (const query of Object.values(dayBriefingQueries)) {
 		assert.deepEqual(
 			validate(
@@ -66,7 +67,7 @@ Deno.test("day query validates against the real integration schema", () => {
 		);
 	}
 });
-Deno.test("IANA civil day boundaries cover DST short/long days and reject nonexistent dates", () => {
+test("IANA civil day boundaries cover DST short/long days and reject nonexistent dates", () => {
 	assert.deepEqual(dayBounds("2026-03-29", "Europe/London"), {
 		from: "2026-03-29T00:00:00Z",
 		to: "2026-03-29T23:00:00Z",
@@ -81,7 +82,7 @@ Deno.test("IANA civil day boundaries cover DST short/long days and reject nonexi
 	);
 	assert.throws(() => dayBounds("2026-02-30", "Europe/London"));
 });
-Deno.test("real GraphQL adapter fixes origin/assertion, preserves all-day and section uncertainty", async () => {
+test("real GraphQL adapter fixes origin/assertion, preserves all-day and section uncertainty", async () => {
 	let calls = 0;
 	const reader = await createApiDayReader(request(), config, {
 		fetch: async (outgoing) => {
@@ -132,7 +133,7 @@ Deno.test("real GraphQL adapter fixes origin/assertion, preserves all-day and se
 	assert.ok(!JSON.stringify(result).includes("secret"));
 	assert.ok(!JSON.stringify(result).includes("assertion"));
 });
-Deno.test("day reader denies unauthenticated factory, foreign owner and foreign GraphQL identity", async () => {
+test("day reader denies unauthenticated factory, foreign owner and foreign GraphQL identity", async () => {
 	let calls = 0;
 	const api = {
 		fetch: () => {
@@ -167,7 +168,7 @@ Deno.test("day reader denies unauthenticated factory, foreign owner and foreign 
 		/owner mismatch/,
 	);
 });
-Deno.test("GraphQL errors and missing completion metadata cannot appear as an empty complete day", async () => {
+test("GraphQL errors and missing completion metadata cannot appear as an empty complete day", async () => {
 	for (
 		const body of [{
 			...envelope(),
@@ -200,7 +201,7 @@ Deno.test("GraphQL errors and missing completion metadata cannot appear as an em
 	}
 });
 const input = { date: "2026-03-29", timeZone: "Europe/London" };
-Deno.test("fast calendar survives never-resolving GitHub within the source budget", async () => {
+test("fast calendar survives never-resolving GitHub within the source budget", async () => {
 	let aborted = false;
 	const reader = await createApiDayReader(request(), config, {
 		fetch: async (outgoing) => {
@@ -230,7 +231,7 @@ Deno.test("fast calendar survives never-resolving GitHub within the source budge
 	assert.equal(result.sections?.github.partial, true);
 	assert.equal(result.sections?.github.observedAt, undefined);
 });
-Deno.test("foreign owner or revoked access rejects even after another source succeeds", async () => {
+test("foreign owner or revoked access rejects even after another source succeeds", async () => {
 	for (const failure of ["owner", "permission"]) {
 		const reader = await createApiDayReader(request(), config, {
 			fetch: async (outgoing) => {
@@ -252,7 +253,7 @@ Deno.test("foreign owner or revoked access rejects even after another source suc
 		);
 	}
 });
-Deno.test("caller cancellation aborts both requests and rejects the entire briefing", async () => {
+test("caller cancellation aborts both requests and rejects the entire briefing", async () => {
 	let aborted = 0;
 	const controller = new AbortController();
 	const reader = await createApiDayReader(request(), config, {
@@ -268,7 +269,7 @@ Deno.test("caller cancellation aborts both requests and rejects the entire brief
 	await assert.rejects(pending, /cancelled/);
 	assert.equal(aborted, 2);
 });
-Deno.test("oversized bodies and wrong source date retain uncertainty without exposing rows", async () => {
+test("oversized bodies and wrong source date retain uncertainty without exposing rows", async () => {
 	for (const kind of ["oversized", "date"]) {
 		const reader = await createApiDayReader(request(), config, {
 			fetch: () => {
@@ -293,7 +294,7 @@ Deno.test("oversized bodies and wrong source date retain uncertainty without exp
 	}
 });
 
-Deno.test("successful empty sources produce a complete day with observed sections", async () => {
+test("successful empty sources produce a complete day with observed sections", async () => {
 	const value = envelope();
 	value.data.me.today.googleEvents = [];
 	value.data.me.today.githubActivity = [];

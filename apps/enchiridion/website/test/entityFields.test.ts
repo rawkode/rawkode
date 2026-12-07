@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { entityFieldRows } from "../src/editor/entityFields.ts";
 import type { EntityValue } from "../src/lib/supertags.ts";
 
@@ -21,7 +22,7 @@ const assertEqual = (actual: unknown, expected: unknown) => {
 		);
 	}
 };
-Deno.test("entity shows unset declared fields, deduplicates inherited definitions, and retains unknown saved fields", () => {
+test("entity shows unset declared fields, deduplicates inherited definitions, and retains unknown saved fields", () => {
 	assertEqual(
 		entityFieldRows([
 			{ id: "title", label: "Title", archived: false },
@@ -39,7 +40,7 @@ Deno.test("entity shows unset declared fields, deduplicates inherited definition
 		],
 	);
 });
-Deno.test("entity empty values use Not set while preserving false and zero", () => {
+test("entity empty values use Not set while preserving false and zero", () => {
 	assertEqual(
 		entityFieldRows([], [
 			value("zero", { number: 0 }),

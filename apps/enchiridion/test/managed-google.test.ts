@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { testDatabase } from "./legacy/d1.ts";
 import { startMockGoogle } from "./legacy/mock-google.ts";
@@ -24,7 +25,7 @@ const environment = (db: D1Database): OAuthEnv => ({
 	GOOGLE_CLIENT_SECRET: secret("managed-secret"),
 });
 
-Deno.test("managed Google metadata preserves foreign keys without storing credentials and rejects identity replacement", async () => {
+test("managed Google metadata preserves foreign keys without storing credentials and rejects identity replacement", async () => {
 	const storage = await testDatabase(
 		"../../integrations/oauth/migrations",
 	);
@@ -101,7 +102,7 @@ Deno.test("managed Google metadata preserves foreign keys without storing creden
 	}
 });
 
-Deno.test("managed Google callback and refresh use the current Secrets Store client secret", async () => {
+test("managed Google callback and refresh use the current Secrets Store client secret", async () => {
 	const storage = await testDatabase(
 		"../../integrations/oauth/migrations",
 	);
@@ -160,7 +161,7 @@ Deno.test("managed Google callback and refresh use the current Secrets Store cli
 		);
 	} finally {
 		globalThis.fetch = originalFetch;
-		await mock.server.shutdown();
+		await mock.server.stop();
 		storage.sqlite.close();
 	}
 });

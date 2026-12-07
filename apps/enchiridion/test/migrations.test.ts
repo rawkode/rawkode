@@ -1,3 +1,5 @@
+import { test } from "bun:test";
+import { readdir } from "node:fs/promises";
 import { strict as assert } from "node:assert";
 import { DatabaseSync } from "node:sqlite";
 
@@ -290,8 +292,8 @@ const initialDatabase = async (worker: string) => {
 		import.meta.url,
 	);
 	const initial = [];
-	for await (const entry of Deno.readDir(directory)) {
-		if (entry.isDirectory && /^\d{14}_initial$/.test(entry.name)) {
+	for (const entry of await readdir(directory, { withFileTypes: true })) {
+		if (entry.isDirectory() && /^\d{14}_initial$/.test(entry.name)) {
 			initial.push(entry.name);
 		}
 	}
@@ -300,9 +302,9 @@ const initialDatabase = async (worker: string) => {
 		1,
 		"Expected exactly one initial baseline migration",
 	);
-	const sql = await Deno.readTextFile(
+	const sql = await Bun.file(
 		new URL(`${initial[0]}/migration.sql`, directory),
-	);
+	).text();
 	const database = new DatabaseSync(":memory:");
 	try {
 		database.exec("PRAGMA foreign_keys = ON");
@@ -314,7 +316,7 @@ const initialDatabase = async (worker: string) => {
 	}
 };
 
-Deno.test("Drizzle baselines preserve existing columns, keys, indexes, defaults, and foreign keys", async () => {
+test("Drizzle baselines preserve existing columns, keys, indexes, defaults, and foreign keys", async () => {
 	for (const [worker, tables] of Object.entries(originalSchema)) {
 		const database = await initialDatabase(worker);
 		try {
@@ -364,7 +366,7 @@ Deno.test("Drizzle baselines preserve existing columns, keys, indexes, defaults,
 	}
 });
 
-Deno.test("OAuth initial migration enforces JSON, status, account uniqueness, and cascading grants", async () => {
+test("OAuth initial migration enforces JSON, status, account uniqueness, and cascading grants", async () => {
 	const database = await initialDatabase("integrations-oauth");
 	try {
 		const app = database.prepare(
@@ -408,7 +410,7 @@ Deno.test("OAuth initial migration enforces JSON, status, account uniqueness, an
 	}
 });
 
-Deno.test("Google initial migration enforces JSON and cascading calendar events", async () => {
+test("Google initial migration enforces JSON and cascading calendar events", async () => {
 	const database = await initialDatabase("integrations-google");
 	try {
 		database.exec(

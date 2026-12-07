@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	connectOAuth,
@@ -28,7 +29,7 @@ const envWith = (google: SecretBinding): OAuthEnv => ({
 	} as unknown as D1Database,
 });
 
-Deno.test("retained OAuth capabilities reread service secrets and reject old credentials after rotation", async () => {
+test("retained OAuth capabilities reread service secrets and reject old credentials after rotation", async () => {
 	const old = "old-google-service-credential-01234567890123456789";
 	const fresh = "new-google-service-credential-01234567890123456789";
 	let current = old;
@@ -43,7 +44,7 @@ Deno.test("retained OAuth capabilities reread service secrets and reject old cre
 	);
 });
 
-Deno.test("service binding errors and malformed values fail closed without leaking provider errors", async () => {
+test("service binding errors and malformed values fail closed without leaking provider errors", async () => {
 	const credential = "valid-service-credential-01234567890123456789";
 	const unavailable = envWith({
 		get: () => Promise.reject(new Error("secret backend sensitive failure")),
@@ -63,7 +64,7 @@ Deno.test("service binding errors and malformed values fail closed without leaki
 	]);
 });
 
-Deno.test("shared OAuth client fetches the current credential before each authorization", async () => {
+test("shared OAuth client fetches the current credential before each authorization", async () => {
 	let current = "first";
 	const received: string[] = [];
 	const binding = {
@@ -86,7 +87,7 @@ Deno.test("shared OAuth client fetches the current credential before each author
 	assert.equal(received.length, 2);
 });
 
-Deno.test("retained token vault rotates its active key and decrypts retained historical keys", async () => {
+test("retained token vault rotates its active key and decrypts retained historical keys", async () => {
 	const keys = { one: btoa("a".repeat(32)), two: btoa("b".repeat(32)) };
 	let keyring = JSON.stringify({ active: "one", keys: { one: keys.one } });
 	const vault = createTokenVault({
@@ -105,7 +106,7 @@ Deno.test("retained token vault rotates its active key and decrypts retained his
 	);
 });
 
-Deno.test("token keyrings reject missing, malformed and invalid inactive keys", async () => {
+test("token keyrings reject missing, malformed and invalid inactive keys", async () => {
 	for (
 		const value of [
 			"not-json",

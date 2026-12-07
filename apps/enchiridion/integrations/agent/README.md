@@ -93,10 +93,10 @@ qualified. A working local screen is not a completed voice feature.
 Run contract tests and build checks:
 
 ```sh
-deno test --allow-env integrations/agent/test website/test/voice.test.ts
-deno check alchemy.run.ts
-deno lint integrations/agent
-deno task build:workers
+bun run test integrations/agent/test website/test/voice.test.ts
+bun run check
+bunx biome lint integrations/agent
+bun run build:workers
 ```
 
 The separate `test/codemode-smoke.mjs` runs actual installed SDK/workerd with

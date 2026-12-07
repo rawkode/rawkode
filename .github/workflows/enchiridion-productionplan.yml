@@ -47,10 +47,10 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '24'
-    - name: Setup Deno
-      uses: denoland/setup-deno@v2
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
       with:
-        deno-version: 2.9.5
+        bun-version-file: apps/enchiridion/package.json
     - name: Setup 1Password
       run: cuenv secrets setup onepassword
       env:

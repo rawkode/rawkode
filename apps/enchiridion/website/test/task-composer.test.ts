@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	createTaskComposer,
@@ -16,7 +17,7 @@ const task = {
 	revision: 1,
 	bodyDocumentId: `entity:${requestId}`,
 };
-Deno.test("opening or cancelling a task composer never calls the API", () => {
+test("opening or cancelling a task composer never calls the API", () => {
 	let requests = 0;
 	const composer = createTaskComposer({
 		requestId,
@@ -28,7 +29,7 @@ Deno.test("opening or cancelling a task composer never calls the API", () => {
 	assert.equal(composer.locked, false);
 	assert.equal(requests, 0);
 });
-Deno.test("lost task response retries frozen payload and request identity exactly once per attempt", async () => {
+test("lost task response retries frozen payload and request identity exactly once per attempt", async () => {
 	const bodies: string[] = [];
 	const composer = createTaskComposer({
 		requestId,
@@ -54,7 +55,7 @@ Deno.test("lost task response retries frozen payload and request identity exactl
 	assert.equal(bodies.length, 2);
 	assert.deepEqual(parseEntity(taskReference(saved)), taskReference(saved));
 });
-Deno.test("task composer rejects foreign successful receipt without producing a note link", async () => {
+test("task composer rejects foreign successful receipt without producing a note link", async () => {
 	const composer = createTaskComposer({
 		requestId,
 		fetch: () =>
@@ -66,7 +67,7 @@ Deno.test("task composer rejects foreign successful receipt without producing a 
 	});
 	await assert.rejects(() => composer.submit(fields), /Could not confirm/);
 });
-Deno.test("daily-note task request persists canonical task exposed by list API and canonical note link", async () => {
+test("daily-note task request persists canonical task exposed by list API and canonical note link", async () => {
 	const { DatabaseSync } = await import("node:sqlite");
 	const { drizzle } = await import("drizzle-orm/node-sqlite");
 	const { migrate } = await import("drizzle-orm/node-sqlite/migrator");
@@ -132,7 +133,7 @@ Deno.test("daily-note task request persists canonical task exposed by list API a
 	}
 });
 
-Deno.test("task dialog freeze and cancelled restore do not emit Tiptap updates or save a lazy note", async () => {
+test("task dialog freeze and cancelled restore do not emit Tiptap updates or save a lazy note", async () => {
 	const { Editor } = await import("@tiptap/core");
 	const { setTaskEditorEditable } = await import(
 		"../src/editor/taskComposer.ts"

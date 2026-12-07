@@ -1,0 +1,29 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": {
+		"includes": [
+			"**/*.{ts,js,mjs,cjs,json,jsonc}",
+			"!**/migrations",
+			"!**/account-migrations",
+			"!apple/Vendor",
+			"!website/.astro"
+		]
+	},
+	"formatter": { "indentStyle": "tab", "lineWidth": 80 },
+	"linter": {
+		"rules": {
+			"preset": "recommended",
+			"complexity": {
+				"noUselessEscapeInRegex": "off",
+				"useOptionalChain": "off"
+			},
+			"style": { "noNonNullAssertion": "off", "useTemplate": "off" },
+			"suspicious": {
+				"noImplicitAnyLet": "off",
+				"noShadowRestrictedNames": "off",
+				"useIterableCallbackReturn": "off"
+			}
+		}
+	}
+}

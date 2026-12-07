@@ -1,12 +1,4 @@
-import {
-	after as afterAll,
-	afterEach,
-	before as beforeAll,
-	beforeEach,
-	describe,
-	test,
-} from "node:test";
-import { expect } from "expect";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { startMockGoogle } from "./mock-google.ts";
 import { testDatabase } from "./d1.ts";
@@ -47,7 +39,7 @@ const credential = "calendar-test-credential-01234567890123456789";
 beforeAll(async () => {
 	mock = await startMockGoogle(0);
 });
-afterAll(() => mock.server.shutdown());
+afterAll(() => mock.server.stop());
 beforeEach(async () => {
 	storage = await testDatabase(
 		"../../integrations/oauth/migrations",

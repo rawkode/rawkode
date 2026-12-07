@@ -1,4 +1,4 @@
-import { expect } from "expect";
+import { expect, test } from "bun:test";
 import { authenticate, sameOriginPost } from "../src/lib/auth.ts";
 import { readForm, requiredField } from "../src/lib/forms.ts";
 
@@ -10,7 +10,7 @@ const config = {
 	ADMIN_EMAILS: "david@rawkode.academy",
 };
 
-Deno.test("website rejects spoofed identities and alternate origins", async () => {
+test("website rejects spoofed identities and alternate origins", async () => {
 	expect(
 		await authenticate(
 			new Request(origin, {
@@ -40,7 +40,7 @@ Deno.test("website rejects spoofed identities and alternate origins", async () =
 	).toBeNull();
 });
 
-Deno.test("website mutation boundary requires a same-origin POST", () => {
+test("website mutation boundary requires a same-origin POST", () => {
 	expect(
 		sameOriginPost(
 			new Request(origin, { method: "POST", headers: { Origin: origin } }),
@@ -63,7 +63,7 @@ Deno.test("website mutation boundary requires a same-origin POST", () => {
 	) expect(sameOriginPost(request, origin)).toBe(false);
 });
 
-Deno.test("forms reject duplicate identity fields and oversized chunked bodies", async () => {
+test("forms reject duplicate identity fields and oversized chunked bodies", async () => {
 	expect(() =>
 		requiredField(
 			new URLSearchParams("connectionId=a&connectionId=b"),

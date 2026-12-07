@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { handleTasksRequest } from "../src/lib/tasks.ts";
 import type { Task, TasksApi } from "@enchiridion/entities";
@@ -44,7 +45,7 @@ const request = (body: unknown) =>
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify(body),
 	});
-Deno.test("task HTTP writes use authenticated owner provenance and return current conflicts", async () => {
+test("task HTTP writes use authenticated owner provenance and return current conflicts", async () => {
 	const { api, calls } = fixture();
 	const response = await handleTasksRequest(
 		request({ requestId: task.id, title: " Ship " }),
@@ -77,7 +78,7 @@ Deno.test("task HTTP writes use authenticated owner provenance and return curren
 	assert.equal(conflict.status, 409);
 	assert.deepEqual(await conflict.json(), { error: "conflict", task });
 });
-Deno.test("task HTTP rejects malformed or excessive input before RPC", async () => {
+test("task HTTP rejects malformed or excessive input before RPC", async () => {
 	const { api, calls } = fixture();
 	for (
 		const body of [
@@ -110,7 +111,7 @@ Deno.test("task HTTP rejects malformed or excessive input before RPC", async () 
 	);
 	assert.equal(calls.length, 0);
 });
-Deno.test("task HTTP reads pagination and reports missing task", async () => {
+test("task HTTP reads pagination and reports missing task", async () => {
 	const { api, calls } = fixture();
 	const response = await handleTasksRequest(
 		new Request(`https://example.com/api/tasks?cursor=${task.id}&limit=20`),
@@ -130,7 +131,7 @@ Deno.test("task HTTP reads pagination and reports missing task", async () => {
 	);
 });
 
-Deno.test("task routes retain their owner RPC until the handler completes", async () => {
+test("task routes retain their owner RPC until the handler completes", async () => {
 	// Route imports bind Cloudflare runtime globals; assert the lifetime boundary
 	// in their source and exercise that same explicit-resource-management pattern.
 	for (
@@ -139,7 +140,7 @@ Deno.test("task routes retain their owner RPC until the handler completes", asyn
 			"../src/pages/api/tasks/[id].ts",
 		]
 	) {
-		const source = await Deno.readTextFile(new URL(file, import.meta.url));
+		const source = await Bun.file(new URL(file, import.meta.url)).text();
 		assert.match(source, /return await handleTasksRequest\(/);
 	}
 	const events: string[] = [];

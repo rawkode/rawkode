@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { execute, parse, validate } from "graphql";
 import { googleGraphql } from "../../integrations/google/graphql.ts";
@@ -11,7 +12,7 @@ import { entitiesGraphql } from "../../core/entities/graphql.ts";
 import { documentsGraphql } from "../../core/documents/graphql.ts";
 import type { EntitiesApi, MutationProvenance } from "@enchiridion/entities";
 
-Deno.test("integration-owned schemas compose independently onto shared User", () => {
+test("integration-owned schemas compose independently onto shared User", () => {
 	const google = composeSchema([googleGraphql]).schema;
 	assert.ok(google.getType("GoogleAccount"));
 	assert.equal(google.getType("GitHubAccount"), undefined);
@@ -24,7 +25,7 @@ Deno.test("integration-owned schemas compose independently onto shared User", ()
 	);
 });
 
-Deno.test("entities GraphQL uses authenticated owner for search and mutation provenance", async () => {
+test("entities GraphQL uses authenticated owner for search and mutation provenance", async () => {
 	const owners: string[] = [],
 		searches: unknown[][] = [],
 		actors: MutationProvenance[] = [];
@@ -193,7 +194,7 @@ Deno.test("entities GraphQL uses authenticated owner for search and mutation pro
 	);
 });
 
-Deno.test("entity backlinks include every redirected entity ID for the owner", async () => {
+test("entity backlinks include every redirected entity ID for the owner", async () => {
 	const requested: unknown[][] = [];
 	const canonicalId = "00000000-0000-4000-8000-000000000011";
 	const redirectedId = "00000000-0000-4000-8000-000000000012";
@@ -251,7 +252,7 @@ Deno.test("entity backlinks include every redirected entity ID for the owner", a
 	assert.deepEqual(requested, [[[canonicalId, redirectedId], 12]]);
 });
 
-Deno.test("Supertag GraphQL exposes inherited field origins, impact, and revisioned admin mutations", async () => {
+test("Supertag GraphQL exposes inherited field origins, impact, and revisioned admin mutations", async () => {
 	const calls: unknown[][] = [];
 	const tag = {
 		id: "00000000-0000-4000-8000-000000000010",
@@ -343,7 +344,7 @@ Deno.test("Supertag GraphQL exposes inherited field origins, impact, and revisio
 	});
 });
 
-Deno.test("Today rejects impossible calendar dates without throwing", () => {
+test("Today rejects impossible calendar dates without throwing", () => {
 	const resolveToday = todayGraphql.fields["User.today"] as (
 		source: unknown,
 		args: Record<string, unknown>,
@@ -354,7 +355,7 @@ Deno.test("Today rejects impossible calendar dates without throwing", () => {
 	assert.match(result.from, /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/);
 });
 
-Deno.test("Google contacts resolve through owner-scoped RPC and preserve cursor without exposing raw fields", async () => {
+test("Google contacts resolve through owner-scoped RPC and preserve cursor without exposing raw fields", async () => {
 	const owners: string[] = [];
 	let disposed = 0;
 	const env = {
@@ -445,7 +446,7 @@ Deno.test("Google contacts resolve through owner-scoped RPC and preserve cursor 
 	);
 });
 
-Deno.test("expanded fragment aliases count toward complexity and cycles fail GraphQL validation", () => {
+test("expanded fragment aliases count toward complexity and cycles fail GraphQL validation", () => {
 	const { schema } = composeSchema([googleGraphql]);
 	const document = parse(
 		`{ me { ${
@@ -488,7 +489,7 @@ Deno.test("expanded fragment aliases count toward complexity and cycles fail Gra
 	);
 });
 
-Deno.test("GitHub Today includes supported resources across activity pages", async () => {
+test("GitHub Today includes supported resources across activity pages", async () => {
 	const requestedPages: number[] = [];
 	const githubApi = {
 		listConnections: () =>

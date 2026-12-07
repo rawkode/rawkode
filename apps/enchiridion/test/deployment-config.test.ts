@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type { ResourceState } from "alchemy/State";
 import * as Redacted from "effect/Redacted";
@@ -26,7 +27,7 @@ const fixture = () => ({
 	},
 });
 
-Deno.test("retained deployment credentials preserve the opaque wrapper", () => {
+test("retained deployment credentials preserve the opaque wrapper", () => {
 	const prior = fixture();
 	assert.equal(
 		retainedSecretValue(prior as ResourceState, prior.props.name),
@@ -34,7 +35,7 @@ Deno.test("retained deployment credentials preserve the opaque wrapper", () => {
 	);
 });
 
-Deno.test("retained deployment credentials reject another secret or store", () => {
+test("retained deployment credentials reject another secret or store", () => {
 	const prior = fixture();
 	assert.throws(() =>
 		retainedSecretValue(prior as ResourceState, "another-secret")
@@ -45,7 +46,7 @@ Deno.test("retained deployment credentials reject another secret or store", () =
 	);
 });
 
-Deno.test("retained deployment credentials reject malformed state without exposing it", () => {
+test("retained deployment credentials reject malformed state without exposing it", () => {
 	const prior = fixture();
 	const malformed = {
 		...prior,

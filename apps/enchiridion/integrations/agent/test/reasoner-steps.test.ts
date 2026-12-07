@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { generateText, stepCountIs, tool } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
@@ -58,7 +59,7 @@ const workflow = () => {
 	};
 	return { model, tools, operations, writes: () => writes };
 };
-Deno.test("four tool-bearing SDK steps need a fifth tool-free final answer without replaying persistence", async () => {
+test("four tool-bearing SDK steps need a fifth tool-free final answer without replaying persistence", async () => {
 	const previous = workflow();
 	const oldResult = await generateText({
 		model: previous.model,
@@ -93,7 +94,7 @@ Deno.test("four tool-bearing SDK steps need a fifth tool-free final answer witho
 	assert.ok(!JSON.stringify(diagnostics).includes("persisted-url"));
 	assert.ok(!JSON.stringify(diagnostics).includes("call-"));
 });
-Deno.test("reasoner diagnostics retain only bounded stage metadata", () => {
+test("reasoner diagnostics retain only bounded stage metadata", () => {
 	const result = reasonerDiagnostic("model_completed", 5, {
 		finishReason: "private failure",
 		text: "secret",

@@ -1,8 +1,9 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type { ApiContext } from "../../api/src/context.ts";
 import { googleGraphql, todayTaggedPeople } from "./graphql.ts";
 
-Deno.test("tagged people resolves canonical references through active Google sources", async () => {
+test("tagged people resolves canonical references through active Google sources", async () => {
 	const disposed: string[] = [];
 	const context = {
 		identity: { ownerId: "owner-a" },
@@ -65,7 +66,7 @@ Deno.test("tagged people resolves canonical references through active Google sou
 	assert.deepEqual(disposed, ["entities", "documents"]);
 });
 
-Deno.test("Today GraphQL carries calendar colors without inventing a missing color", async () => {
+test("Today GraphQL carries calendar colors without inventing a missing color", async () => {
 	const api = {
 		listConnections: () => Promise.resolve([{ id: "calendar-account" }]),
 		upcoming: () =>

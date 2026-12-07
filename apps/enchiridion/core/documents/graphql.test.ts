@@ -1,10 +1,11 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { execute, parse } from "graphql";
 import { composeSchema } from "../../api/src/schema.ts";
 import { type ApiEnv, createContext } from "../../api/src/context.ts";
 import { documentsGraphql } from "./graphql.ts";
 
-Deno.test("capture feed uses verified owner and rejects broader prefixes", async () => {
+test("capture feed uses verified owner and rejects broader prefixes", async () => {
 	const calls: unknown[][] = [];
 	const env = {
 		DOCUMENTS_ADMIN: {

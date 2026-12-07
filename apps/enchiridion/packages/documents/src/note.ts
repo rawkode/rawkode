@@ -18,7 +18,7 @@ const validText = (max: number) =>
 		);
 const uuid = z.guid();
 // Reject whitespace and control characters in persisted URLs.
-// deno-lint-ignore no-control-regex
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this pattern rejects
 const noControls = /^[^\u0000-\u0020\u007f]+$/u;
 const httpURLSchema = validText(8_192)
 	.regex(noControls, "URLs cannot contain whitespace or control characters")
@@ -258,7 +258,7 @@ export const textNodeSchema = z.strictObject({
 export const providerEntityReferenceSchema = z.strictObject({
 	provider: z.enum(["google", "github"]),
 	kind: z.enum(["person", "event", "issue", "pullRequest", "discussion"]),
-	// deno-lint-ignore no-control-regex
+	// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what this pattern rejects
 	id: validText(512).min(1).regex(/^[^\u0000-\u001f\u007f]+$/u),
 	label: validText(1_000).min(1),
 	avatarURL: httpURLSchema.optional(),

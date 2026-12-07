@@ -38,9 +38,10 @@ export const startMockGoogle = async (port = 8790) => {
 	let omitRotatedRefresh = false;
 	let refreshDelayMs = 0;
 	let origin = "";
-	const server = Deno.serve(
-		{ hostname: "127.0.0.1", port, onListen: () => {} },
-		async (request) => {
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port,
+		fetch: async (request) => {
 			const url = new URL(request.url);
 			const json = (value: unknown, status = 200) =>
 				Response.json(value, { status });
@@ -297,8 +298,8 @@ export const startMockGoogle = async (port = 8790) => {
 			}
 			return new Response("Not found", { status: 404 });
 		},
-	);
-	origin = `http://127.0.0.1:${server.addr.port}`;
+	});
+	origin = `http://127.0.0.1:${server.port}`;
 	return { server, origin };
 };
 

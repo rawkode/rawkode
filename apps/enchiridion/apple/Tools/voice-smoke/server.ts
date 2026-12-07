@@ -1,15 +1,16 @@
 /** Local, opt-in real-provider smoke test. Never deployed with the application. */
-const inputPath = Deno.args[0];
-const outputDirectory = Deno.args[1];
+import { mkdir } from "node:fs/promises";
+
+const [inputPath, outputDirectory] = process.argv.slice(2);
 if (!inputPath || !outputDirectory) {
 	throw new Error("Usage: server.ts input.wav output-directory; see README.md");
 }
-const input = await Deno.readFile(inputPath);
+const input = await Bun.file(inputPath).bytes();
 if (input.length > 8_000_000) throw new Error("Input audio exceeds 8 MB");
-await Deno.mkdir(outputDirectory, { recursive: true });
-const backend = Deno.env.get("VOICE_TEST_ORIGIN");
-const cookie = Deno.env.get("VOICE_TEST_COOKIE");
-const apiKey = Deno.env.get("OPENAI_API_KEY");
+await mkdir(outputDirectory, { recursive: true });
+const backend = process.env.VOICE_TEST_ORIGIN;
+const cookie = process.env.VOICE_TEST_COOKIE;
+const apiKey = process.env.OPENAI_API_KEY;
 if (backend ? !cookie : !apiKey) {
 	throw new Error(
 		"Provide backend origin and Access cookie, or an OpenAI API key for transport-only testing",
@@ -73,22 +74,12 @@ const end = async (id: string) => {
 	);
 	sessions.delete(id);
 };
-const html = await Deno.readTextFile(new URL("./index.html", import.meta.url));
-const script = await Deno.readTextFile(new URL("./client.js", import.meta.url));
-Deno.serve({
+const html = await Bun.file(new URL("./index.html", import.meta.url)).text();
+const script = await Bun.file(new URL("./client.js", import.meta.url)).text();
+const server = Bun.serve({
 	hostname: "127.0.0.1",
 	port: 0,
-	onListen: ({ port }) => {
-		origin = `http://127.0.0.1:${port}`;
-		console.log(
-			`Open ${origin}. Mode: ${
-				backend
-					? "authenticated Enchiridion"
-					: "direct provider — transport only"
-			}. No microphone is accessed.`,
-		);
-	},
-}, async (request) => {
+	fetch: async (request) => {
 	const url = new URL(request.url);
 	if (url.origin !== origin) {
 		return new Response("Invalid host", { status: 403 });
@@ -166,14 +157,14 @@ Deno.serve({
 		if (url.pathname === "/result") {
 			const body = new Uint8Array(await request.arrayBuffer());
 			if (body.length > 16_000_000) throw new Error("Output exceeds limit");
-			await Deno.writeFile(`${outputDirectory}/remote-audio.webm`, body);
+			await Bun.write(`${outputDirectory}/remote-audio.webm`, body);
 			return json({ saved: true });
 		}
 		if (url.pathname === "/events") {
 			const text = await request.text();
 			if (text.length > 1_000_000) throw new Error("Events exceed limit");
 			const events = JSON.parse(text);
-			await Deno.writeTextFile(
+			await Bun.write(
 				`${outputDirectory}/events.json`,
 				JSON.stringify(events, null, 2),
 			);
@@ -185,4 +176,11 @@ Deno.serve({
 			error: error instanceof Error ? error.message : "Test failed",
 		}, 502);
 	}
+},
 });
+origin = `http://127.0.0.1:${server.port}`;
+console.log(
+	`Open ${origin}. Mode: ${
+		backend ? "authenticated Enchiridion" : "direct provider — transport only"
+	}. No microphone is accessed.`,
+);

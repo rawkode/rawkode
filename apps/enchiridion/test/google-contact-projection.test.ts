@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type { EntitiesApi, ProjectionBatch } from "@enchiridion/entities";
 import type {
@@ -97,7 +98,7 @@ const contact = {
 	photos: [{ url: "https://images.example.test/ada.jpg" }],
 };
 
-Deno.test("Google contact normalization has stable projection identity and Person fields", async () => {
+test("Google contact normalization has stable projection identity and Person fields", async () => {
 	const first = await googleContactProjection(
 		connection.id,
 		"people/person-1",
@@ -132,7 +133,7 @@ Deno.test("Google contact normalization has stable projection identity and Perso
 	assert.notEqual(changed.projectionId, first.projectionId);
 });
 
-Deno.test("contact provider record, projection outbox, and cursor commit atomically", async () => {
+test("contact provider record, projection outbox, and cursor commit atomically", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/google/migrations",
 	);
@@ -204,7 +205,7 @@ Deno.test("contact provider record, projection outbox, and cursor commit atomica
 	}
 });
 
-Deno.test("a failed outbox write rolls back its contact staging and cursor publication", async () => {
+test("a failed outbox write rolls back its contact staging and cursor publication", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/google/migrations",
 	);
@@ -243,7 +244,7 @@ Deno.test("a failed outbox write rolls back its contact staging and cursor publi
 	}
 });
 
-Deno.test("outbox delivery is bounded and retries the same entity projection after a lost acknowledgement", async () => {
+test("outbox delivery is bounded and retries the same entity projection after a lost acknowledgement", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/google/migrations",
 	);
@@ -323,7 +324,7 @@ Deno.test("outbox delivery is bounded and retries the same entity projection aft
 	}
 });
 
-Deno.test("a poison contact is quarantined without stalling later projections", async () => {
+test("a poison contact is quarantined without stalling later projections", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/google/migrations",
 	);

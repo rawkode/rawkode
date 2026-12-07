@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { getSchema } from "@tiptap/core";
 import { EditorState, TextSelection } from "@tiptap/pm/state";
@@ -20,7 +21,7 @@ const text = (value: string, marks?: unknown[]) => ({
 	...(marks ? { marks } : {}),
 });
 
-Deno.test("latest search aborts and ignores stale responses", async () => {
+test("latest search aborts and ignores stale responses", async () => {
 	const resolvers = new Map<string, (value: string) => void>();
 	const signals = new Map<string, AbortSignal>();
 	const search = createLatestEntitySearch<string, string>((query, signal) => {
@@ -38,7 +39,7 @@ Deno.test("latest search aborts and ignores stale responses", async () => {
 	assert.equal(signals.get("second")?.aborted, true);
 });
 
-Deno.test("canonical references preserve selected text and distinguish hash links from mentions", () => {
+test("canonical references preserve selected text and distinguish hash links from mentions", () => {
 	const entity = {
 		id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
 		label: "Alice Example",
@@ -89,7 +90,7 @@ const state = (
 	});
 };
 
-Deno.test("selected text opens a hash composer without changing its display text", () => {
+test("selected text opens a hash composer without changing its display text", () => {
 	const editor = state([paragraph([text("  Alice Example  ")])], 1, 18);
 	assert.deepEqual(selectedEntityMatch(editor), {
 		trigger: "#",
@@ -101,7 +102,7 @@ Deno.test("selected text opens a hash composer without changing its display text
 	});
 });
 
-Deno.test("selection composer rejects cross-block, whitespace, code, links, and entities", () => {
+test("selection composer rejects cross-block, whitespace, code, links, and entities", () => {
 	assert.equal(
 		selectedEntityMatch(
 			state([paragraph([text("First")]), paragraph([text("Second")])], 1, 9),
@@ -162,7 +163,7 @@ Deno.test("selection composer rejects cross-block, whitespace, code, links, and 
 	);
 });
 
-Deno.test("typed entity tokens honor boundaries and Markdown heading precedence", () => {
+test("typed entity tokens honor boundaries and Markdown heading precedence", () => {
 	assert.deepEqual(
 		typedEntityMatch(state([paragraph([text("See #Alice Example")])], 19)),
 		{
@@ -195,7 +196,7 @@ Deno.test("typed entity tokens honor boundaries and Markdown heading precedence"
 	);
 });
 
-Deno.test("composer meta opens and closes selection state deterministically", () => {
+test("composer meta opens and closes selection state deterministically", () => {
 	const editor = state([paragraph([text("Alice")])], 1, 6);
 	const match = selectedEntityMatch(editor)!;
 	const opened = openEntityComposer(editor.tr, match);
@@ -209,7 +210,7 @@ Deno.test("composer meta opens and closes selection state deterministically", ()
 	assert.equal(reduceEntityComposer(moved.tr, match, moved), null);
 });
 
-Deno.test("touch Supertag action preserves selected phrase until insertion or cancellation", () => {
+test("touch Supertag action preserves selected phrase until insertion or cancellation", () => {
 	const original = state([paragraph([text("Before Alice After")])], 8, 13);
 	const transaction = openSelectedEntityComposer(original);
 	assert.ok(transaction);

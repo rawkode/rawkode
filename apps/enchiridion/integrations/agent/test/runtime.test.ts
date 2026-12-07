@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { createOwnerVoiceRuntime } from "../src/runtime.ts";
 import {
@@ -57,7 +58,7 @@ const start = () =>
 		device: "iphone",
 		requestID: "request-number-0001",
 	});
-Deno.test("voice status exposes only the verified owner's receipts without provider access", async () => {
+test("voice status exposes only the verified owner's receipts without provider access", async () => {
 	const disk = storage();
 	const ledger = createVoiceReservations(disk, owner.ownerId);
 	await ledger.setEnabled(true);
@@ -103,7 +104,7 @@ Deno.test("voice status exposes only the verified owner's receipts without provi
 	assert.equal(providerCalls, 0);
 	assert.equal(secretReads, 0);
 });
-Deno.test("owner runtime grants explicit start, verifies provider hangup, and idempotently ends", async () => {
+test("owner runtime grants explicit start, verifies provider hangup, and idempotently ends", async () => {
 	const disk = storage();
 	const calls: string[] = [];
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -139,7 +140,7 @@ Deno.test("owner runtime grants explicit start, verifies provider hangup, and id
 		"closed",
 	);
 });
-Deno.test("provider hangup failure retains session quota and closed day grants fail", async () => {
+test("provider hangup failure retains session quota and closed day grants fail", async () => {
 	const disk = storage();
 	let fail = true;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -173,7 +174,7 @@ Deno.test("provider hangup failure retains session quota and closed day grants f
 		403,
 	);
 });
-Deno.test("ongoing voice grant survives creation lease but not revocation", async () => {
+test("ongoing voice grant survives creation lease but not revocation", async () => {
 	let now = 1000;
 	const ledger = createVoiceReservations(
 		storage(),
@@ -192,7 +193,7 @@ Deno.test("ongoing voice grant survives creation lease but not revocation", asyn
 	await ledger.setEnabled(true);
 	assert.equal(await ledger.isSessionActive("live_opaque"), false);
 });
-Deno.test("foreign owner cannot invoke runtime or grant voice", async () => {
+test("foreign owner cannot invoke runtime or grant voice", async () => {
 	const disk = storage();
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
 		authenticate: () =>
@@ -205,7 +206,7 @@ Deno.test("foreign owner cannot invoke runtime or grant voice", async () => {
 	);
 });
 
-Deno.test("sideband is attached after receipt is durable and before SDP is returned", async () => {
+test("sideband is attached after receipt is durable and before SDP is returned", async () => {
 	const disk = storage();
 	let attached = false;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -234,7 +235,7 @@ Deno.test("sideband is attached after receipt is durable and before SDP is retur
 	assert.equal(attached, true);
 });
 
-Deno.test("explicit provider rejection releases concurrency while preserving request replay protection", async () => {
+test("explicit provider rejection releases concurrency while preserving request replay protection", async () => {
 	const disk = storage();
 	let calls = 0;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -275,7 +276,7 @@ Deno.test("explicit provider rejection releases concurrency while preserving req
 	assert.equal(rows[1].state, "created");
 });
 
-Deno.test("recovery requires explicit owner acknowledgement and never calls the provider", async () => {
+test("recovery requires explicit owner acknowledgement and never calls the provider", async () => {
 	const disk = storage();
 	const ledger = createVoiceReservations(
 		disk,
@@ -331,7 +332,7 @@ Deno.test("recovery requires explicit owner acknowledgement and never calls the 
 	);
 });
 
-Deno.test("typed chat is owner authenticated, bounded and uncertain attempts are not replayed", async () => {
+test("typed chat is owner authenticated, bounded and uncertain attempts are not replayed", async () => {
 	const disk = storage();
 	let calls = 0;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -371,7 +372,7 @@ Deno.test("typed chat is owner authenticated, bounded and uncertain attempts are
 	assert.equal(calls, 1);
 });
 
-Deno.test("typed chat successful execution returns text and releases its lease", async () => {
+test("typed chat successful execution returns text and releases its lease", async () => {
 	let calls = 0;
 	const handler = createOwnerVoiceRuntime(storage(), owner, env, {
 		authenticate: () => Promise.resolve(owner),

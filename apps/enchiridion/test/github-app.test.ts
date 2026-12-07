@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type { EntitiesApi, ProjectionBatch } from "@enchiridion/entities";
 import {
@@ -52,7 +53,7 @@ const signature = async (secret: string, body: Uint8Array) => {
 		.map((byte) => byte.toString(16).padStart(2, "0")).join("");
 };
 
-Deno.test("GitHub verifies exact webhook bytes before decoding JSON", async () => {
+test("GitHub verifies exact webhook bytes before decoding JSON", async () => {
 	const secret = "webhook-secret";
 	const body = new TextEncoder().encode('{"installation":{"id":42}}');
 	const request = new Request("https://example.test/github/webhook", {
@@ -86,7 +87,7 @@ Deno.test("GitHub verifies exact webhook bytes before decoding JSON", async () =
 	);
 });
 
-Deno.test("GitHub installation claims are single-use and owner-bound", async () => {
+test("GitHub installation claims are single-use and owner-bound", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/migrations",
 	);
@@ -116,7 +117,7 @@ Deno.test("GitHub installation claims are single-use and owner-bound", async () 
 	}
 });
 
-Deno.test("GitHub webhook delivery dedupe does not replay cursor mutations", async () => {
+test("GitHub webhook delivery dedupe does not replay cursor mutations", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -152,7 +153,7 @@ Deno.test("GitHub webhook delivery dedupe does not replay cursor mutations", asy
 	}
 });
 
-Deno.test("GitHub installation deletion archives source observations in bounded pages", async () => {
+test("GitHub installation deletion archives source observations in bounded pages", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -196,7 +197,7 @@ Deno.test("GitHub installation deletion archives source observations in bounded 
 	}
 });
 
-Deno.test("removing repository access tombstones authors no longer observable elsewhere", async () => {
+test("removing repository access tombstones authors no longer observable elsewhere", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -255,7 +256,7 @@ Deno.test("removing repository access tombstones authors no longer observable el
 	}
 });
 
-Deno.test("GitHub projection outbox retries idempotently after a lost acknowledgement", async () => {
+test("GitHub projection outbox retries idempotently after a lost acknowledgement", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -322,7 +323,7 @@ Deno.test("GitHub projection outbox retries idempotently after a lost acknowledg
 	}
 });
 
-Deno.test("GitHub App permissions stay read-only and pagination and backoff are bounded", async () => {
+test("GitHub App permissions stay read-only and pagination and backoff are bounded", async () => {
 	assert.doesNotThrow(() =>
 		assertReadOnlyPermissions({
 			metadata: "read",
@@ -370,7 +371,7 @@ Deno.test("GitHub App permissions stay read-only and pagination and backoff are 
 	}
 });
 
-Deno.test("GitHub App observations map stably into every locked integration tag", async () => {
+test("GitHub App observations map stably into every locked integration tag", async () => {
 	const fixtures = [
 		["user", { id: 1, login: "octocat", avatar_url: "https://images.test/u" }],
 		["organization", {
@@ -411,7 +412,7 @@ Deno.test("GitHub App observations map stably into every locked integration tag"
 	}
 });
 
-Deno.test("GitHub App requests reject redirects without forwarding credentials", async () => {
+test("GitHub App requests reject redirects without forwarding credentials", async () => {
 	const originalFetch = globalThis.fetch;
 	let calls = 0;
 	globalThis.fetch = (_input, init) => {

@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { testDatabase } from "./legacy/d1.ts";
 import { createAdminApi } from "../integrations/oauth/src/admin.ts";
@@ -44,18 +45,17 @@ import type { OAuthEnv } from "../integrations/oauth/src/env.ts";
 ].forEach((
 	{ expiring, requested, granted, required, redirectIdentity = false },
 ) =>
-	Deno.test(`GitHub callback protects PKCE state and service grants with ${expiring ? "expiring" : "nonexpiring"} tokens and ${granted.join(",")} scopes${redirectIdentity ? " and rejects identity redirects" : ""}`, async () => {
+	test(`GitHub callback protects PKCE state and service grants with ${expiring ? "expiring" : "nonexpiring"} tokens and ${granted.join(",")} scopes${redirectIdentity ? " and rejects identity redirects" : ""}`, async () => {
 		const { db, sqlite } = await testDatabase(
 			"../../integrations/oauth/migrations",
 		);
 		let tokenRequests = 0;
 		let redirectedRequests = 0;
 		let challenge = "";
-		const server = Deno.serve({
+		const server = Bun.serve({
 			hostname: "127.0.0.1",
 			port: 0,
-			onListen: () => {},
-		}, async (request) => {
+			fetch: async (request) => {
 			const path = new URL(request.url).pathname;
 			if (path === "/token/github") {
 				tokenRequests++;
@@ -113,13 +113,14 @@ import type { OAuthEnv } from "../integrations/oauth/src/env.ts";
 				return Response.json({ id: 999, login: "unexpected-target" });
 			}
 			return new Response("Not found", { status: 404 });
+			},
 		});
 		try {
 			const credential = "github-service-credential-01234567890123456789";
 			const env: OAuthEnv = {
 				DB: db,
 				WEBSITE_ORIGIN: "http://localhost:4321",
-				LOCAL_PROVIDER_ORIGIN: `http://127.0.0.1:${server.addr.port}`,
+				LOCAL_PROVIDER_ORIGIN: `http://127.0.0.1:${server.port}`,
 				TOKEN_KEYRING: {
 					get: () =>
 						Promise.resolve(
@@ -229,7 +230,7 @@ import type { OAuthEnv } from "../integrations/oauth/src/env.ts";
 			assert.ok(String(stored.access_token).startsWith("v1.test."));
 			assert.equal(stored.refresh_token === null, !expiring);
 		} finally {
-			await server.shutdown();
+			await server.stop();
 			sqlite.close();
 		}
 	})

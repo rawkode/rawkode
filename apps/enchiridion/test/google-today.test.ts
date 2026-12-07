@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type {
 	Connection,
@@ -96,7 +97,7 @@ const createApi = (
 	return createAccountApi(env, "alice");
 };
 
-Deno.test("Today reads provider-expanded event instances from storage", async () => {
+test("Today reads provider-expanded event instances from storage", async () => {
 	const result = await createApi().upcoming(
 		connection.id,
 		"2026-09-10T00:00:00.000Z",
@@ -112,7 +113,7 @@ Deno.test("Today reads provider-expanded event instances from storage", async ()
 	assert.equal(allDay?.start?.date, "2026-09-10");
 });
 
-Deno.test("Today excludes calendars without event-read access", async () => {
+test("Today excludes calendars without event-read access", async () => {
 	const result = await createApi("freeBusyReader").upcoming(
 		connection.id,
 		"2026-09-10T00:00:00.000Z",
@@ -121,7 +122,7 @@ Deno.test("Today excludes calendars without event-read access", async () => {
 	assert.deepEqual(result.events, []);
 });
 
-Deno.test("Today accepts the full three-day query window", async () => {
+test("Today accepts the full three-day query window", async () => {
 	const result = await createApi().upcoming(
 		connection.id,
 		"2026-09-10T00:00:00.000Z",
@@ -130,7 +131,7 @@ Deno.test("Today accepts the full three-day query window", async () => {
 	assert.equal(result.partial, false);
 });
 
-Deno.test("Today preserves actual calendar RGB colors and omits missing or invalid values", async () => {
+test("Today preserves actual calendar RGB colors and omits missing or invalid values", async () => {
 	for (
 		const input of [
 			"#Ab12Ef",
