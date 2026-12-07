@@ -21,16 +21,14 @@ export interface CalendarApi {
 		connectionId: string,
 		from: string,
 		to: string,
-	): Promise<
-		{
-			events: (CalendarEvent & {
-				calendarId: string;
-				calendarName: string;
-				calendarColor?: string;
-			})[];
-			partial: boolean;
-		}
-	>;
+	): Promise<{
+		events: (CalendarEvent & {
+			calendarId: string;
+			calendarName: string;
+			calendarColor?: string;
+		})[];
+		partial: boolean;
+	}>;
 	syncGoogle(
 		connectionId: string,
 	): Promise<{ changed: number; pending: boolean; syncedAt: number }>;
@@ -38,30 +36,25 @@ export interface CalendarApi {
 		connectionId: string,
 		collection: string,
 		after?: string,
-	): Promise<
-		{
-			records: { id: string; data: Record<string, unknown> }[];
-			nextCursor?: string;
-		}
-	>;
+	): Promise<{
+		records: { id: string; data: Record<string, unknown> }[];
+		nextCursor?: string;
+	}>;
 	searchMail(
 		connectionId: string,
 		query: string,
 		pageToken?: string,
-	): Promise<
-		{
-			messages: { id: string; threadId: string }[];
-			nextPageToken?: string;
-			resultSizeEstimate: number;
-		}
-	>;
+	): Promise<{
+		messages: { id: string; threadId: string }[];
+		nextPageToken?: string;
+		resultSizeEstimate: number;
+	}>;
 	watchMail(connectionId: string): Promise<{ expiration: number }>;
-	mailStatus(
-		connectionId: string,
-	): Promise<
-		| { expiration: number; history_id: string; notified_at: number | null }
-		| null
-	>;
+	mailStatus(connectionId: string): Promise<{
+		expiration: number;
+		history_id: string;
+		notified_at: number | null;
+	} | null>;
 	listConnections(): Promise<Connection[]>;
 	sync(connectionId: string): Promise<{ changed: number; syncedAt: number }>;
 	listEvents(

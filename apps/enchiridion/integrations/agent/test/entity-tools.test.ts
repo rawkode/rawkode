@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	createVoiceTaskTools,
@@ -35,11 +36,13 @@ const setup = (failure = false) => {
 				return Promise.resolve({
 					ok: false,
 					entity: current,
-					conflicts: [{
-						entityId: current.id,
-						expectedRevision: revision,
-						actualRevision: current.revision,
-					}],
+					conflicts: [
+						{
+							entityId: current.id,
+							expectedRevision: revision,
+							actualRevision: current.revision,
+						},
+					],
 				});
 			}
 			current = { ...current, values, revision: current.revision + 1 };
@@ -65,7 +68,7 @@ const input = {
 	tagIds: ["web-links"],
 	values: { "field:url": "https://giggle.com" },
 };
-Deno.test("voice saves and reads back a link with verified owner and projected values", async () => {
+test("voice saves and reads back a link with verified owner and projected values", async () => {
 	const { tools, calls } = setup();
 	const result = await tools.entityCreate.execute!(input, context);
 	const read = await tools.entityRead.execute!({ id: saved.id }, context);
@@ -74,21 +77,22 @@ Deno.test("voice saves and reads back a link with verified owner and projected v
 		saved.id,
 	);
 	assert.equal(
-		(read as { result: { entity: typeof saved } }).result.entity
-			.values["field:url"],
+		(read as { result: { entity: typeof saved } }).result.entity.values[
+			"field:url"
+		],
 		"https://giggle.com",
 	);
 	assert.equal(calls[0].provenance.actor, "access:alice");
 	assert.ok(!JSON.stringify(result).includes("hidden"));
 	assert.ok(!JSON.stringify(read).includes("hidden"));
 });
-Deno.test("identical entity creates coalesce within one turn only", async () => {
+test("identical entity creates coalesce within one turn only", async () => {
 	const { tools, calls } = setup();
 	await tools.entityCreate.execute!(input, context);
 	await tools.entityCreate.execute!(input, context);
 	assert.equal(calls.length, 1);
 });
-Deno.test("entity field update carries revision and preserves conflict as failure", async () => {
+test("entity field update carries revision and preserves conflict as failure", async () => {
 	const { tools } = setup();
 	const change = {
 		id: saved.id,
@@ -102,12 +106,13 @@ Deno.test("entity field update carries revision and preserves conflict as failur
 	assert.equal((conflict as { result: { ok: boolean } }).result.ok, false);
 	const read = await tools.entityRead.execute!({ id: saved.id }, context);
 	assert.equal(
-		(read as { result: { entity: typeof saved } }).result.entity
-			.values["field:url"],
+		(read as { result: { entity: typeof saved } }).result.entity.values[
+			"field:url"
+		],
 		"https://example.com",
 	);
 });
-Deno.test("unknown entity creation never claims success or retries and blocks shared writes", async () => {
+test("unknown entity creation never claims success or retries and blocks shared writes", async () => {
 	const { tools, calls } = setup(true);
 	const response = await tools.entityCreate.execute!(input, context);
 	assert.equal((response as { outcome: string }).outcome, "unknown");
@@ -126,13 +131,14 @@ Deno.test("unknown entity creation never claims success or retries and blocks sh
 	);
 	assert.equal(calls.length, 1);
 });
-Deno.test("entity tools reject owner injection and undefined identity readback", async () => {
+test("entity tools reject owner injection and undefined identity readback", async () => {
 	const { tools, calls } = setup();
-	await assert.rejects(() =>
-		tools.entityCreate.execute!(
-			{ ...input, owner: "access:bob" } as never,
-			context,
-		) as Promise<unknown>
+	await assert.rejects(
+		() =>
+			tools.entityCreate.execute!(
+				{ ...input, owner: "access:bob" } as never,
+				context,
+			) as Promise<unknown>,
 	);
 	assert.equal(calls.length, 0);
 	const result = await tools.entityRead.execute!(
@@ -142,7 +148,7 @@ Deno.test("entity tools reject owner injection and undefined identity readback",
 	assert.equal((result as { outcome: string }).outcome, "unavailable");
 });
 
-Deno.test("voice bookmark tools persist through the real SQLite entity store and reject stale edits", async () => {
+test("voice bookmark tools persist through the real SQLite entity store and reject stale edits", async () => {
 	const { DatabaseSync } = await import("node:sqlite");
 	const { drizzle } = await import("drizzle-orm/node-sqlite");
 	const { migrate } = await import("drizzle-orm/node-sqlite/migrator");
@@ -166,17 +172,23 @@ Deno.test("voice bookmark tools persist through the real SQLite entity store and
 			cause: "fixture",
 			rationale: "Local test schema",
 		};
-		const tag = store.createUserTag({
-			name: "Web links",
-			parentId: "base:document",
-		}, provenance);
-		const field = store.defineField({
-			tagId: tag.id,
-			key: "bookmark_url",
-			label: "URL",
-			type: "url",
-			cardinality: "single",
-		}, provenance);
+		const tag = store.createUserTag(
+			{
+				name: "Web links",
+				parentId: "base:document",
+			},
+			provenance,
+		);
+		const field = store.defineField(
+			{
+				tagId: tag.id,
+				key: "bookmark_url",
+				label: "URL",
+				type: "url",
+				cardinality: "single",
+			},
+			provenance,
+		);
 		const api = {
 			[Symbol.dispose]() {},
 			createEntity: (...args: Parameters<typeof store.createEntity>) =>
@@ -198,20 +210,23 @@ Deno.test("voice bookmark tools persist through the real SQLite entity store and
 				},
 			} as unknown as VoiceTaskBinding,
 		});
-		const created = await tools.entityCreate.execute!({
-			label: "Giggle",
-			tagIds: [tag.id],
-			values: { [field.id]: "https://giggle.com" },
-		}, context) as { result: { entity: { id: string; revision: number } } };
+		const created = (await tools.entityCreate.execute!(
+			{
+				label: "Giggle",
+				tagIds: [tag.id],
+				values: { [field.id]: "https://giggle.com" },
+			},
+			context,
+		)) as { result: { entity: { id: string; revision: number } } };
 		const entityId = created.result.entity.id;
 		assert.equal(
 			store.getEntity(entityId)?.values[field.id],
 			"https://giggle.com",
 		);
-		const persisted = await tools.entityRead.execute!(
+		const persisted = (await tools.entityRead.execute!(
 			{ id: entityId },
 			context,
-		) as { result: { entity: { values: Record<string, unknown> } } };
+		)) as { result: { entity: { values: Record<string, unknown> } } };
 		assert.equal(
 			persisted.result.entity.values[field.id],
 			"https://giggle.com",
@@ -222,15 +237,15 @@ Deno.test("voice bookmark tools persist through the real SQLite entity store and
 			values: { [field.id]: "https://example.com" },
 			clearFieldIds: [],
 		};
-		const changed = await tools.entityUpdateValues.execute!(
+		const changed = (await tools.entityUpdateValues.execute!(
 			update,
 			context,
-		) as { result: { ok: boolean } };
+		)) as { result: { ok: boolean } };
 		assert.equal(changed.result.ok, true);
-		const conflict = await tools.entityUpdateValues.execute!(
+		const conflict = (await tools.entityUpdateValues.execute!(
 			update,
 			context,
-		) as { result: { ok: boolean } };
+		)) as { result: { ok: boolean } };
 		assert.equal(conflict.result.ok, false);
 		const reopened = createEntityStore(
 			db as unknown as import("../../../core/entities/src/storage.ts").EntityDatabase,

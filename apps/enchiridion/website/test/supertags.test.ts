@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	createSupertagClient,
@@ -11,7 +12,7 @@ const json = (body: unknown, status = 200) =>
 		headers: { "Content-Type": "application/json" },
 	});
 
-Deno.test("Supertag client forwards create and impact mutation guards", async () => {
+test("Supertag client forwards create and impact mutation guards", async () => {
 	const requests: { query: string; variables: Record<string, unknown> }[] = [];
 	const client = createSupertagClient((_input, init) => {
 		const request = JSON.parse(String(init?.body)) as {
@@ -20,32 +21,36 @@ Deno.test("Supertag client forwards create and impact mutation guards", async ()
 		};
 		requests.push(request);
 		if (request.query.includes("CreateManagedSupertag")) {
-			return Promise.resolve(json({
+			return Promise.resolve(
+				json({
+					data: {
+						createUserTag: {
+							id: "tag-1",
+							name: "Speaker",
+							kind: "user",
+							parentId: "base:person",
+							rootId: "base:person",
+							depth: 1,
+							revision: 1,
+							archived: false,
+						},
+					},
+				}),
+			);
+		}
+		return Promise.resolve(
+			json({
 				data: {
-					createUserTag: {
-						id: "tag-1",
-						name: "Speaker",
-						kind: "user",
-						parentId: "base:person",
-						rootId: "base:person",
-						depth: 1,
-						revision: 1,
-						archived: false,
+					archiveEntityField: {
+						tag: { id: "tag-1" },
+						fields: [],
+						directEntityCount: 0,
+						inheritedEntityCount: 0,
+						activeChildTagCount: 0,
 					},
 				},
-			}));
-		}
-		return Promise.resolve(json({
-			data: {
-				archiveEntityField: {
-					tag: { id: "tag-1" },
-					fields: [],
-					directEntityCount: 0,
-					inheritedEntityCount: 0,
-					activeChildTagCount: 0,
-				},
-			},
-		}));
+			}),
+		);
 	});
 	const created = await client.create("Speaker", "base:person");
 	assert.equal(created.id, "tag-1");
@@ -61,9 +66,9 @@ Deno.test("Supertag client forwards create and impact mutation guards", async ()
 	});
 });
 
-Deno.test("Supertag client keeps adjacent API error messages actionable", async () => {
+test("Supertag client keeps adjacent API error messages actionable", async () => {
 	const client = createSupertagClient(() =>
-		Promise.resolve(json({ errors: [{ message: "Tag revision conflict" }] }))
+		Promise.resolve(json({ errors: [{ message: "Tag revision conflict" }] })),
 	);
 	await assert.rejects(
 		() => client.rename("tag-1", "Speaker", 2),
@@ -71,7 +76,7 @@ Deno.test("Supertag client keeps adjacent API error messages actionable", async 
 	);
 });
 
-Deno.test("field input converts defaults without mutating an unsaved draft", () => {
+test("field input converts defaults without mutating an unsaved draft", () => {
 	const draft: FieldDraft = {
 		key: "topics",
 		label: "Topics",
@@ -103,7 +108,7 @@ Deno.test("field input converts defaults without mutating an unsaved draft", () 
 	assert.deepEqual(draft, before);
 });
 
-Deno.test("field input rejects invalid typed defaults before an API mutation", () => {
+test("field input rejects invalid typed defaults before an API mutation", () => {
 	assert.throws(
 		() =>
 			defineFieldInput("tag-1", {

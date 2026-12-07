@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { execute, parse } from "graphql";
 import { composeSchema } from "../api/src/schema.ts";
 import type { GitHubPage } from "@enchiridion/oauth-client/github";
@@ -9,7 +10,7 @@ import {
 	loadGitHubActivityResult,
 } from "../integrations/github/graphql.ts";
 
-Deno.test("activity shares a session across pages and returns completed rows when a page hangs", async () => {
+test("activity shares a session across pages and returns completed rows when a page hangs", async () => {
 	let sessions = 0;
 	let consumed = 0;
 	let disposed = 0;
@@ -28,13 +29,15 @@ Deno.test("activity shares a session across pages and returns completed rows whe
 							pages.push(page);
 							if (page === 2) return new Promise(() => {});
 							return Promise.resolve({
-								items: [{
-									id: "event",
-									type: "IssuesEvent",
-									payload: {
-										issue: { title: "Retain completed page", number: 1 },
+								items: [
+									{
+										id: "event",
+										type: "IssuesEvent",
+										payload: {
+											issue: { title: "Retain completed page", number: 1 },
+										},
 									},
-								}],
+								],
 								nextPage: 2,
 							});
 						},
@@ -88,17 +91,17 @@ const activityFixture = (
 	} as unknown as ApiContext;
 	return { context, calls: () => pageCalls };
 };
-Deno.test("activity marks provider page errors partial while preserving completed rows", async () => {
+test("activity marks provider page errors partial while preserving completed rows", async () => {
 	const { context } = activityFixture((page) =>
 		page === 1
 			? Promise.resolve({ items: [sampleEvent], nextPage: 2 })
-			: Promise.reject(new Error("Provider unavailable"))
+			: Promise.reject(new Error("Provider unavailable")),
 	);
 	const result = await loadGitHubActivityResult(context);
 	assert.equal(result.partial, true);
 	assert.equal(result.rows[0]?.title, "Saved partial event");
 });
-Deno.test("activity connection failures and exhausted budgets are partial, empty success is complete", async () => {
+test("activity connection failures and exhausted budgets are partial, empty success is complete", async () => {
 	const failure = activityFixture(
 		() => Promise.resolve({ items: [], nextPage: null }),
 		() => Promise.reject(new Error("Grant unavailable")),
@@ -108,7 +111,7 @@ Deno.test("activity connection failures and exhausted budgets are partial, empty
 		partial: true,
 	});
 	const exhausted = activityFixture(() =>
-		Promise.resolve({ items: [], nextPage: null })
+		Promise.resolve({ items: [], nextPage: null }),
 	);
 	assert.deepEqual(await loadGitHubActivityResult(exhausted.context, 0), {
 		rows: [],
@@ -124,16 +127,16 @@ Deno.test("activity connection failures and exhausted budgets are partial, empty
 	});
 	assert.equal(noAccounts.calls(), 0);
 	const emptyPage = activityFixture(() =>
-		Promise.resolve({ items: [], nextPage: null })
+		Promise.resolve({ items: [], nextPage: null }),
 	);
 	assert.deepEqual(await loadGitHubActivityResult(emptyPage.context), {
 		rows: [],
 		partial: false,
 	});
 });
-Deno.test("activity pagination cap marks truncated success partial", async () => {
+test("activity pagination cap marks truncated success partial", async () => {
 	const fixture = activityFixture((page) =>
-		Promise.resolve({ items: [], nextPage: page + 1 })
+		Promise.resolve({ items: [], nextPage: page + 1 }),
 	);
 	assert.deepEqual(await loadGitHubActivityResult(fixture.context), {
 		rows: [],
@@ -141,14 +144,17 @@ Deno.test("activity pagination cap marks truncated success partial", async () =>
 	});
 	assert.equal(fixture.calls(), 5);
 });
-Deno.test("GraphQL activity rows and partial metadata share one provider request", async () => {
+test("GraphQL activity rows and partial metadata share one provider request", async () => {
 	const fixture = activityFixture(() =>
-		Promise.resolve({ items: [sampleEvent], nextPage: null })
+		Promise.resolve({ items: [sampleEvent], nextPage: null }),
 	);
-	const { schema, fieldResolver } = composeSchema([githubGraphql, {
-		typeDefs: "",
-		fields: { "User.today": () => ({ date: "2026-09-13" }) },
-	}]);
+	const { schema, fieldResolver } = composeSchema([
+		githubGraphql,
+		{
+			typeDefs: "",
+			fields: { "User.today": () => ({ date: "2026-09-13" }) },
+		},
+	]);
 	const result = await execute({
 		schema,
 		fieldResolver,
@@ -169,7 +175,7 @@ Deno.test("GraphQL activity rows and partial metadata share one provider request
 	assert.equal(fixture.calls(), 1);
 });
 
-Deno.test("activity account session failure is partial and keeps another account's rows", async () => {
+test("activity account session failure is partial and keeps another account's rows", async () => {
 	let sessions = 0;
 	const context = {
 		identity: { ownerId: "owner" },
@@ -179,9 +185,7 @@ Deno.test("activity account session failure is partial and keeps another account
 			GITHUB_ADMIN: {
 				admin: () => {
 					if (++sessions === 3) {
-						return Promise.reject(
-							new Error("Second account unavailable"),
-						);
+						return Promise.reject(new Error("Second account unavailable"));
 					}
 					return Promise.resolve({
 						listConnections: () =>

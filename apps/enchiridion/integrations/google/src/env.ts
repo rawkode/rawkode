@@ -76,7 +76,8 @@ export const calendarEndpoint = (env: CalendarEnv): string => {
 	}
 	const url = new URL(env.LOCAL_PROVIDER_ORIGIN);
 	if (
-		url.origin !== env.LOCAL_PROVIDER_ORIGIN || url.protocol !== "http:" ||
+		url.origin !== env.LOCAL_PROVIDER_ORIGIN ||
+		url.protocol !== "http:" ||
 		!["localhost", "127.0.0.1"].includes(url.hostname)
 	) {
 		throw new Error("The test provider must use an HTTP loopback origin.");

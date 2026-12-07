@@ -26,34 +26,30 @@ export default Alchemy.Stack(
 			Effect.all({
 				google: googleCredential(store),
 				github: githubCredential(store),
-			})),
+			}),
+		),
 		Effect.bind("oauth", ({ store, credentials }) => oauth(store, credentials)),
-		Effect.bind(
-			"integrations",
-			({ oauth, credentials, entities, store }) =>
-				Effect.all({
-					google: google(oauth, credentials.google, entities),
-					github: github(oauth, credentials.github, {
-						entities,
-						store,
-					}),
+		Effect.bind("integrations", ({ oauth, credentials, entities, store }) =>
+			Effect.all({
+				google: google(oauth, credentials.google, entities),
+				github: github(oauth, credentials.github, {
+					entities,
+					store,
 				}),
+			}),
 		),
 		Effect.bind("access", () => deploymentAccess),
-		Effect.bind(
-			"api",
-			({ integrations, access, documents, entities }) =>
-				api(
-					integrations.google,
-					integrations.github,
-					documents,
-					entities,
-					access,
-				),
+		Effect.bind("api", ({ integrations, access, documents, entities }) =>
+			api(
+				integrations.google,
+				integrations.github,
+				documents,
+				entities,
+				access,
+			),
 		),
-		Effect.bind(
-			"voice",
-			({ api, access, store, entities }) => voice(api, access, store, entities),
+		Effect.bind("voice", ({ api, access, store, entities }) =>
+			voice(api, access, store, entities),
 		),
 		Effect.bind(
 			"website",
@@ -69,17 +65,17 @@ export default Alchemy.Stack(
 					entities,
 				),
 		),
-		Effect.map((
-			{ oauth, integrations, website, api, documents, entities, voice },
-		) => ({
-			documents: documents.workerName,
-			entities: entities.workerName,
-			website: website.url,
-			api: api.workerName,
-			voice: voice.workerName,
-			oauth: oauth.workerName,
-			google: integrations.google.workerName,
-			github: integrations.github.workerName,
-		})),
+		Effect.map(
+			({ oauth, integrations, website, api, documents, entities, voice }) => ({
+				documents: documents.workerName,
+				entities: entities.workerName,
+				website: website.url,
+				api: api.workerName,
+				voice: voice.workerName,
+				oauth: oauth.workerName,
+				google: integrations.google.workerName,
+				github: integrations.github.workerName,
+			}),
+		),
 	),
 );

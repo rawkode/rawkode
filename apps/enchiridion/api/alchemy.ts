@@ -38,11 +38,9 @@ export default (
 					documents,
 					"DocumentsAdmin",
 				),
-				ENTITIES_ADMIN: Cloudflare.WorkerEntrypoint(
-					entities,
-					"EntitiesAdmin",
-				),
+				ENTITIES_ADMIN: Cloudflare.WorkerEntrypoint(entities, "EntitiesAdmin"),
 				GOOGLE_ADMIN: Cloudflare.WorkerEntrypoint(google, "CalendarAdmin"),
 				GITHUB_ADMIN: Cloudflare.WorkerEntrypoint(github, "GitHubAdmin"),
 			},
-		}));
+		}),
+	);

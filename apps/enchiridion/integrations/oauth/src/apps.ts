@@ -27,19 +27,24 @@ const managedGoogleApp = async (env: OAuthEnv): Promise<AppRow | null> => {
 	// Metadata preserves foreign keys; the managed client secret stays in Secrets Store.
 	await env.DB.prepare(
 		"INSERT OR IGNORE INTO oauth_apps (id, name, provider_id, client_id, client_secret, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-	).bind(
-		"google",
-		"Google Workspace",
-		"google",
-		clientId,
-		"",
-		JSON.stringify(scopes),
-		Date.now(),
-	).run();
+	)
+		.bind(
+			"google",
+			"Google Workspace",
+			"google",
+			clientId,
+			"",
+			JSON.stringify(scopes),
+			Date.now(),
+		)
+		.run();
 	const row = await env.DB.prepare("SELECT * FROM oauth_apps WHERE id = ?")
-		.bind("google").first<AppRow>();
+		.bind("google")
+		.first<AppRow>();
 	if (
-		!row || row.provider_id !== "google" || row.client_id !== clientId ||
+		!row ||
+		row.provider_id !== "google" ||
+		row.client_id !== clientId ||
 		row.client_secret !== ""
 	) {
 		throw new OAuthError(
@@ -54,7 +59,9 @@ const managedGoogleApp = async (env: OAuthEnv): Promise<AppRow | null> => {
 	if (row.scopes !== updated.scopes || row.name !== updated.name) {
 		await env.DB.prepare(
 			"UPDATE oauth_apps SET name = ?, scopes = ? WHERE id = ? AND client_id = ?",
-		).bind(updated.name, updated.scopes, row.id, clientId).run();
+		)
+			.bind(updated.name, updated.scopes, row.id, clientId)
+			.run();
 	}
 	return updated;
 };
@@ -76,26 +83,34 @@ const managedGithubApp = async (env: OAuthEnv): Promise<AppRow | null> => {
 	const scopes = provider("github", env).validateScopes(["user:email"]);
 	await env.DB.prepare(
 		"INSERT OR IGNORE INTO oauth_apps (id, name, provider_id, client_id, client_secret, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-	).bind(
-		"github",
-		"GitHub",
-		"github",
-		clientId,
-		"",
-		JSON.stringify(scopes),
-		Date.now(),
-	).run();
+	)
+		.bind(
+			"github",
+			"GitHub",
+			"github",
+			clientId,
+			"",
+			JSON.stringify(scopes),
+			Date.now(),
+		)
+		.run();
 	const row = await env.DB.prepare("SELECT * FROM oauth_apps WHERE id = ?")
-		.bind("github").first<AppRow>();
+		.bind("github")
+		.first<AppRow>();
 	if (
-		!row || row.provider_id !== "github" || row.client_id !== clientId ||
+		!row ||
+		row.provider_id !== "github" ||
+		row.client_id !== clientId ||
 		row.client_secret !== ""
-	) throw new OAuthError("The managed GitHub OAuth app identity changed.");
+	)
+		throw new OAuthError("The managed GitHub OAuth app identity changed.");
 	const updated = { ...row, name: "GitHub", scopes: JSON.stringify(scopes) };
 	if (row.scopes !== updated.scopes || row.name !== updated.name) {
 		await env.DB.prepare(
 			"UPDATE oauth_apps SET name = ?, scopes = ? WHERE id = ? AND client_id = ?",
-		).bind(updated.name, updated.scopes, row.id, clientId).run();
+		)
+			.bind(updated.name, updated.scopes, row.id, clientId)
+			.run();
 	}
 	return updated;
 };
@@ -106,9 +121,10 @@ export const listApps = async (env: OAuthEnv): Promise<AppRow[]> => {
 	const { results } = await env.DB.prepare(
 		"SELECT * FROM oauth_apps ORDER BY created_at DESC, id",
 	).all<AppRow>();
-	return results.filter((row) =>
-		(row.id !== "google" || managed !== null) &&
-		(row.id !== "github" || managedGithub !== null)
+	return results.filter(
+		(row) =>
+			(row.id !== "google" || managed !== null) &&
+			(row.id !== "github" || managedGithub !== null),
 	);
 };
 
@@ -119,9 +135,10 @@ export const getApp = async (
 	id === "google"
 		? await managedGoogleApp(env)
 		: id === "github"
-		? await managedGithubApp(env)
-		: await env.DB.prepare("SELECT * FROM oauth_apps WHERE id = ?").bind(id)
-			.first<AppRow>();
+			? await managedGithubApp(env)
+			: await env.DB.prepare("SELECT * FROM oauth_apps WHERE id = ?")
+					.bind(id)
+					.first<AppRow>();
 
 export const appSecret = async (
 	env: OAuthEnv,
@@ -133,11 +150,13 @@ export const appSecret = async (
 			`app:${app.id}:secret`,
 		);
 	}
-	const current = app.id === "github"
-		? await managedGithubApp(env)
-		: await managedGoogleApp(env);
+	const current =
+		app.id === "github"
+			? await managedGithubApp(env)
+			: await managedGoogleApp(env);
 	if (
-		!current || current.client_id !== app.client_id ||
+		!current ||
+		current.client_id !== app.client_id ||
 		(app.id === "github"
 			? !env.GITHUB_CLIENT_SECRET
 			: !env.GOOGLE_CLIENT_SECRET)
@@ -151,7 +170,8 @@ export const appSecret = async (
 	return requireString(
 		await (app.id === "github"
 			? env.GITHUB_CLIENT_SECRET!
-			: env.GOOGLE_CLIENT_SECRET!).get(),
+			: env.GOOGLE_CLIENT_SECRET!
+		).get(),
 		`${app.id === "github" ? "GitHub" : "Google"} client secret`,
 		4096,
 	);

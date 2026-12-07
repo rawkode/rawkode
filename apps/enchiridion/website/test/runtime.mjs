@@ -51,38 +51,46 @@ const localRuntime = (directory) =>
 		Layer.provide(Internet.InternetLive),
 		Layer.provideMerge(layerRegistry()),
 		Layer.provide(PathsLive),
-		Layer.provide(Layer.succeed(
-			Docker,
-			new Proxy({}, {
-				get: () => {
-					throw new Error("Containers are outside this smoke test");
-				},
-			}),
-		)),
+		Layer.provide(
+			Layer.succeed(
+				Docker,
+				new Proxy(
+					{},
+					{
+						get: () => {
+							throw new Error("Containers are outside this smoke test");
+						},
+					},
+				),
+			),
+		),
 		Layer.provide(WorkerdLive),
 	);
-const { Text, Service, DurableObjectNamespace } = await runtimeImport(
-	"core/bindings",
-);
+const { Text, Service, DurableObjectNamespace } =
+	await runtimeImport("core/bindings");
 const temporary = await mkdtemp(join(tmpdir(), "enchiridion-website-"));
 for (const kind of ["CACHE", "CONFIG", "DATA", "STATE"]) {
 	process.env[`XDG_${kind}_HOME`] = join(temporary, kind.toLowerCase());
 }
 const { privateKey, publicKey } = await generateKeyPair("RS256");
 const jwks = {
-	keys: [{
-		...await exportJWK(publicKey),
-		kid: "website-fixture",
-		alg: "RS256",
-	}],
+	keys: [
+		{
+			...(await exportJWK(publicKey)),
+			kid: "website-fixture",
+			alg: "RS256",
+		},
+	],
 };
 const signOwner = async (subject) =>
 	await new SignJWT({ email: "david@rawkode.academy" })
-		.setProtectedHeader({ alg: "RS256", kid: "website-fixture" }).setSubject(
-			subject,
-		).setIssuer("https://test.cloudflareaccess.com").setAudience(
-			"website-fixture",
-		).setIssuedAt().setExpirationTime("1h").sign(privateKey);
+		.setProtectedHeader({ alg: "RS256", kid: "website-fixture" })
+		.setSubject(subject)
+		.setIssuer("https://test.cloudflareaccess.com")
+		.setAudience("website-fixture")
+		.setIssuedAt()
+		.setExpirationTime("1h")
+		.sign(privateKey);
 const token = await signOwner("website-owner");
 const otherToken = await signOwner("other-owner");
 let workerUrl;
@@ -90,19 +98,22 @@ const server = createServer(async (request, response) => {
 	try {
 		const url = new URL(request.url, origin);
 		if (
-			url.pathname.startsWith("/_astro/") || url.pathname === "/favicon.svg"
+			url.pathname.startsWith("/_astro/") ||
+			url.pathname === "/favicon.svg"
 		) {
 			const file = resolve("website/dist/client", "." + url.pathname);
 			if (!file.startsWith(resolve("website/dist/client") + "/")) {
 				throw new Error("Invalid asset");
 			}
-			response.writeHead(200, {
-				"Content-Type": file.endsWith(".svg")
-					? "image/svg+xml"
-					: file.endsWith(".css")
-					? "text/css"
-					: "text/javascript",
-			}).end(await readFile(file));
+			response
+				.writeHead(200, {
+					"Content-Type": file.endsWith(".svg")
+						? "image/svg+xml"
+						: file.endsWith(".css")
+							? "text/css"
+							: "text/javascript",
+				})
+				.end(await readFile(file));
 			return;
 		}
 		if (url.pathname === "/favicon.ico") {
@@ -139,9 +150,9 @@ const server = createServer(async (request, response) => {
 		if (outgoing.location === "http://localhost/mock-consent") {
 			outgoing.location = origin + "/mock-consent";
 		}
-		response.writeHead(upstream.status, outgoing).end(
-			Buffer.from(await upstream.arrayBuffer()),
-		);
+		response
+			.writeHead(upstream.status, outgoing)
+			.end(Buffer.from(await upstream.arrayBuffer()));
 	} catch (error) {
 		// Preserve the nested network cause (for example ECONNREFUSED), which
 		// String(error) hides behind a later JSON parse failure in the assertions.
@@ -154,9 +165,9 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const build = JSON.parse(await readFile("dist/website/build.json", "utf8"));
 const moduleWrapper = `import site from './server/entry.mjs';
 const nativeFetch = globalThis.fetch;
-globalThis.fetch = (input, init) => String(input) === 'https://test.cloudflareaccess.com/cdn-cgi/access/certs' ? Promise.resolve(Response.json(${
-	JSON.stringify(jwks)
-})) : nativeFetch(input, init);
+globalThis.fetch = (input, init) => String(input) === 'https://test.cloudflareaccess.com/cdn-cgi/access/certs' ? Promise.resolve(Response.json(${JSON.stringify(
+	jwks,
+)})) : nativeFetch(input, init);
 export default {fetch:(request,env,ctx)=>site.fetch(new Request(request.headers.get('X-Test-Website-Url'),request),env,ctx)};`;
 const config = (name, modules, bindings) => ({
 	name,
@@ -174,22 +185,22 @@ const authBindings = () =>
 	}).map(([name, value]) => Text.local(name, value));
 const apiWrapper = `import api from './api.js';
 const nativeFetch = globalThis.fetch;
-globalThis.fetch = (input, init) => String(input) === 'https://test.cloudflareaccess.com/cdn-cgi/access/certs' ? Promise.resolve(Response.json(${
-	JSON.stringify(jwks)
-})) : nativeFetch(input, init);
+globalThis.fetch = (input, init) => String(input) === 'https://test.cloudflareaccess.com/cdn-cgi/access/certs' ? Promise.resolve(Response.json(${JSON.stringify(
+	jwks,
+)})) : nativeFetch(input, init);
 export default api;`;
 const workerModules = async (directory) =>
 	Promise.all(
-		(await readdir(directory, { recursive: true, withFileTypes: true })).filter(
-			(entry) => entry.isFile() && /\.(js|sql)$/.test(entry.name),
-		).map(async (entry) => {
-			const path = join(entry.parentPath, entry.name);
-			return {
-				name: path.slice(directory.length + 1),
-				type: entry.name.endsWith(".sql") ? "Text" : "ESModule",
-				content: await readFile(path, "utf8"),
-			};
-		}),
+		(await readdir(directory, { recursive: true, withFileTypes: true }))
+			.filter((entry) => entry.isFile() && /\.(js|sql)$/.test(entry.name))
+			.map(async (entry) => {
+				const path = join(entry.parentPath, entry.name);
+				return {
+					name: path.slice(directory.length + 1),
+					type: entry.name.endsWith(".sql") ? "Text" : "ESModule",
+					content: await readFile(path, "utf8"),
+				};
+			}),
 	);
 const configs = [
 	{
@@ -210,68 +221,85 @@ const configs = [
 		]),
 		durableObjectNamespaces: [{ className: "Entities", sql: true }],
 	},
-	config("website-fixture-services", [{
-		name: "index.js",
-		type: "ESModule",
-		content: await readFile("website/test/services.mjs", "utf8"),
-	}], []),
-	config("website-fixture-api", [
-		{ name: "index.js", type: "ESModule", content: apiWrapper },
-		{
-			name: "api.js",
-			type: "ESModule",
-			content: await readFile("dist/api/index.js", "utf8"),
-		},
-	], [
-		...authBindings(),
-		Service.local({
-			binding: "DOCUMENTS_ADMIN",
-			scriptName: "website-documents",
-			entrypoint: "DocumentsAdmin",
-		}),
-		Service.local({
-			binding: "ENTITIES_ADMIN",
-			scriptName: "website-entities",
-			entrypoint: "EntitiesAdmin",
-		}),
-		Service.local({
-			binding: "GOOGLE_ADMIN",
-			scriptName: "website-fixture-services",
-			entrypoint: "CalendarAdmin",
-		}),
-		Service.local({
-			binding: "GITHUB_ADMIN",
-			scriptName: "website-fixture-services",
-			entrypoint: "GitHubAdmin",
-		}),
-	]),
-	config("website-fixture", [
-		{ name: "index.js", type: "ESModule", content: moduleWrapper },
-		...build.serverModules.map(({ name, content }) => ({
-			name,
-			type: "ESModule",
-			content,
-		})),
-	], [
-		...authBindings(),
-		Service.local({ binding: "API", scriptName: "website-fixture-api" }),
-		Service.local({
-			binding: "DOCUMENTS_ADMIN",
-			scriptName: "website-documents",
-			entrypoint: "DocumentsAdmin",
-		}),
-		Service.local({ binding: "OAUTH", scriptName: "website-fixture-services" }),
-		Service.local({
-			binding: "OAUTH_ADMIN",
-			scriptName: "website-fixture-services",
-			entrypoint: "OAuthAdmin",
-		}),
-		Service.local({
-			binding: "GOOGLE_ADMIN",
-			scriptName: "website-fixture-services",
-			entrypoint: "CalendarAdmin",
-		}),
-	]),
+	config(
+		"website-fixture-services",
+		[
+			{
+				name: "index.js",
+				type: "ESModule",
+				content: await readFile("website/test/services.mjs", "utf8"),
+			},
+		],
+		[],
+	),
+	config(
+		"website-fixture-api",
+		[
+			{ name: "index.js", type: "ESModule", content: apiWrapper },
+			{
+				name: "api.js",
+				type: "ESModule",
+				content: await readFile("dist/api/index.js", "utf8"),
+			},
+		],
+		[
+			...authBindings(),
+			Service.local({
+				binding: "DOCUMENTS_ADMIN",
+				scriptName: "website-documents",
+				entrypoint: "DocumentsAdmin",
+			}),
+			Service.local({
+				binding: "ENTITIES_ADMIN",
+				scriptName: "website-entities",
+				entrypoint: "EntitiesAdmin",
+			}),
+			Service.local({
+				binding: "GOOGLE_ADMIN",
+				scriptName: "website-fixture-services",
+				entrypoint: "CalendarAdmin",
+			}),
+			Service.local({
+				binding: "GITHUB_ADMIN",
+				scriptName: "website-fixture-services",
+				entrypoint: "GitHubAdmin",
+			}),
+		],
+	),
+	config(
+		"website-fixture",
+		[
+			{ name: "index.js", type: "ESModule", content: moduleWrapper },
+			...build.serverModules.map(({ name, content }) => ({
+				name,
+				type: "ESModule",
+				content,
+			})),
+		],
+		[
+			...authBindings(),
+			Service.local({ binding: "API", scriptName: "website-fixture-api" }),
+			Service.local({
+				binding: "DOCUMENTS_ADMIN",
+				scriptName: "website-documents",
+				entrypoint: "DocumentsAdmin",
+			}),
+			Service.local({
+				binding: "OAUTH",
+				scriptName: "website-fixture-services",
+			}),
+			Service.local({
+				binding: "OAUTH_ADMIN",
+				scriptName: "website-fixture-services",
+				entrypoint: "OAuthAdmin",
+			}),
+			Service.local({
+				binding: "GOOGLE_ADMIN",
+				scriptName: "website-fixture-services",
+				entrypoint: "CalendarAdmin",
+			}),
+		],
+	),
 ];
 const get = (path, headers = {}) =>
 	fetch(origin + path, { headers, redirect: "manual" });
@@ -310,9 +338,9 @@ const exerciseDocuments = async () => {
 	});
 	const homepage = await get("/");
 	assert.equal(homepage.status, 200);
-	const nonce = homepage.headers.get("content-security-policy")?.match(
-		/'nonce-([^']+)'/,
-	)?.[1];
+	const nonce = homepage.headers
+		.get("content-security-policy")
+		?.match(/'nonce-([^']+)'/)?.[1];
 	assert.ok(nonce, "Editor hydration must have a CSP nonce");
 	const html = await homepage.text();
 	const scripts = [...html.matchAll(/<script\b[^>]*>/g)].map(([tag]) => tag);
@@ -323,8 +351,7 @@ const exerciseDocuments = async () => {
 	assert.equal(eventPage.status, 200);
 	assert.match(await eventPage.text(), /Meeting notes/);
 	const seriesPage = await get(
-		"/events/" +
-			encodeURIComponent("event-series:account:primary:series"),
+		"/events/" + encodeURIComponent("event-series:account:primary:series"),
 	);
 	assert.equal(seriesPage.status, 200);
 	assert.match(await seriesPage.text(), /Event series/);
@@ -335,10 +362,12 @@ const exerciseDocuments = async () => {
 	assert.deepEqual(await (await get(path)).json(), { document: null });
 	assert.deepEqual(await (await get(path)).json(), { document: null });
 	assert.equal(
-		(await get(path, {
-			"x-test-unauthenticated": "true",
-			"X-E2-Owner": "access:website-owner",
-		})).status,
+		(
+			await get(path, {
+				"x-test-unauthenticated": "true",
+				"X-E2-Owner": "access:website-owner",
+			})
+		).status,
 		401,
 	);
 	assert.equal(
@@ -354,10 +383,12 @@ const exerciseDocuments = async () => {
 	assert.equal(document.revision, 1);
 	assert.deepEqual((await (await get(path)).json()).document, document);
 	assert.deepEqual(
-		await (await get(path, {
-			"x-test-other-owner": "true",
-			"X-E2-Owner": "access:website-owner",
-		})).json(),
+		await (
+			await get(path, {
+				"x-test-other-owner": "true",
+				"X-E2-Owner": "access:website-owner",
+			})
+		).json(),
 		{ document: null },
 	);
 	const writes = await Promise.all([
@@ -420,21 +451,26 @@ const exerciseDocuments = async () => {
 	);
 	const largeNote = {
 		type: "doc",
-		content: [{
-			type: "paragraph",
-			content: [{
-				type: "component",
-				attrs: {
-					component: {
-						id: "00000000-0000-4000-8000-000000000001",
-						kind: "diagram",
-						title: "Runtime chunk limit",
-						source: "s".repeat(200_000),
-						svg: "x".repeat(8 * 1024 * 1024),
+		content: [
+			{
+				type: "paragraph",
+				content: [
+					{
+						type: "component",
+						attrs: {
+							component: {
+								id: "00000000-0000-4000-8000-000000000001",
+								kind: "diagram",
+								title: "Runtime chunk limit",
+								source: "s".repeat(200_000),
+								svg: "x".repeat(8 * 1024 * 1024),
+							},
+						},
 					},
-				},
-			}],
-		}, ...Array.from({ length: 19_000 }, () => ({ type: "paragraph" }))],
+				],
+			},
+			...Array.from({ length: 19_000 }, () => ({ type: "paragraph" })),
+		],
 	};
 	const largeSave = await fetch(origin + largePath, {
 		method: "POST",
@@ -470,10 +506,12 @@ const exercise = async (urls) => {
 	workerUrl = urls[4];
 	await exerciseDocuments();
 	assert.equal(
-		(await get("/admin/oauth", {
-			"x-test-unauthenticated": "true",
-			"X-E2-Owner": "access:website-owner",
-		})).status,
+		(
+			await get("/admin/oauth", {
+				"x-test-unauthenticated": "true",
+				"X-E2-Owner": "access:website-owner",
+			})
+		).status,
 		401,
 	);
 	let response = await get("/admin/oauth");
@@ -549,10 +587,12 @@ const exercise = async (urls) => {
 			me { entities(query: "Ada", rootId: "base:person", limit: 5) { label rootId } }
 		}`,
 	);
-	assert.deepEqual((await searchEntities.json()).data.me.entities, [{
-		label: "Ada Lovelace",
-		rootId: "base:person",
-	}]);
+	assert.deepEqual((await searchEntities.json()).data.me.entities, [
+		{
+			label: "Ada Lovelace",
+			rootId: "base:person",
+		},
+	]);
 	const createGitHubEntity = await queryGraphql(
 		`mutation RuntimeCreateGitHubEntity {
 			createEntity(input: {
@@ -562,15 +602,20 @@ const exercise = async (urls) => {
 		}`,
 	);
 	assert.equal(createGitHubEntity.status, 200);
-	assert.deepEqual(
-		(await createGitHubEntity.json()).data.createEntity.tagIds,
-		["integration:github:issue"],
-	);
+	assert.deepEqual((await createGitHubEntity.json()).data.createEntity.tagIds, [
+		"integration:github:issue",
+	]);
 	assert.equal(
-		(await post("/admin/accounts/action", {
-			action: "sync",
-			connectionId: "account",
-		}, { Origin: "https://attacker.test" })).status,
+		(
+			await post(
+				"/admin/accounts/action",
+				{
+					action: "sync",
+					connectionId: "account",
+				},
+				{ Origin: "https://attacker.test" },
+			)
+		).status,
 		403,
 	);
 	response = await post("/admin/oauth/connect", { appId: "managed-google" });
@@ -583,10 +628,12 @@ const exercise = async (urls) => {
 	assert.equal(response.status, 303);
 	assert.match(await (await get("/admin/oauth")).text(), /Enable sync/);
 	assert.equal(
-		(await post("/admin/accounts/action", {
-			action: "sync",
-			connectionId: "account",
-		})).status,
+		(
+			await post("/admin/accounts/action", {
+				action: "sync",
+				connectionId: "account",
+			})
+		).status,
 		303,
 	);
 	const today = await queryGraphql(
@@ -605,11 +652,13 @@ const exercise = async (urls) => {
 	assert.deepEqual(todayResult.data.me.today, {
 		googleEvents: [{ summary: "Design review" }],
 		googlePeople: [{ displayName: "Ada Lovelace" }],
-		githubActivity: [{
-			title: "Ship canonical entities",
-			repository: "rawkode/rawkode",
-			actor: "rawkode",
-		}],
+		githubActivity: [
+			{
+				title: "Ship canonical entities",
+				repository: "rawkode/rawkode",
+				actor: "rawkode",
+			},
+		],
 	});
 	assert.match(
 		await (await get("/admin/google?account=account")).text(),
@@ -664,11 +713,16 @@ const exercise = async (urls) => {
 		});
 		if (process.argv.includes("--dense")) {
 			await fetch(new URL("/dense", urls[2]));
-			const populated = await (await queryGraphql(
-				`query { me { today(date: "${
-					new Date().toISOString().slice(0, 10)
-				}") { googleEvents { id } googlePeople { id } githubActivity { id } } } }`,
-			)).json();
+			const populated = await (
+				await queryGraphql(
+					`query { me { today(date: "${new Date()
+						.toISOString()
+						.slice(
+							0,
+							10,
+						)}") { googleEvents { id } googlePeople { id } githubActivity { id } } } }`,
+				)
+			).json();
 			assert.equal(populated.data.me.today.googleEvents.length, 7);
 			assert.equal(populated.data.me.today.googlePeople.length, 23);
 			assert.equal(populated.data.me.today.githubActivity.length, 30);
@@ -683,7 +737,7 @@ const exercise = async (urls) => {
 try {
 	await Runtime.pipe(
 		Effect.flatMap((runtime) =>
-			Effect.forEach(configs, (config) => runtime.start(config))
+			Effect.forEach(configs, (config) => runtime.start(config)),
 		),
 		Effect.flatMap((urls) => Effect.promise(() => exercise(urls))),
 		Effect.scoped,

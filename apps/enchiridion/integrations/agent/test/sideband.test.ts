@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import {
 	attachLiveSideband,
@@ -8,7 +9,8 @@ import {
 const fixture = () => {
 	const listeners = new Map<string, Set<(event: { data?: unknown }) => void>>();
 	const sent: Record<string, unknown>[] = [];
-	let accepted = false, disconnected = false;
+	let accepted = false,
+		disconnected = false;
 	const socket: LiveControlSocket = {
 		accept: () => {
 			accepted = true;
@@ -74,15 +76,17 @@ const delegate = (f: ReturnType<typeof fixture>, id = "item_opaque") =>
 		offset_ms: 2000,
 		delegation: { id, type: "delegation", target: "client" },
 	});
-Deno.test("sideband attaches before return, orders transcripts, executes one owner and correlates results", async () => {
+test("sideband attaches before return, orders transcripts, executes one owner and correlates results", async () => {
 	const f = fixture();
 	const requests: VoiceDelegationRequest[] = [];
-	const control = await attachLiveSideband(base(f, {
-		execute: (request) => {
-			requests.push(request);
-			return Promise.resolve("Verified calendar result.");
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			execute: (request) => {
+				requests.push(request);
+				return Promise.resolve("Verified calendar result.");
+			},
+		}),
+	);
 	assert.equal(f.accepted(), true);
 	f.emit({ type: "session.input_audio.append", audio: "SECRET_RAW_AUDIO" });
 	f.emit({
@@ -116,10 +120,10 @@ Deno.test("sideband attaches before return, orders transcripts, executes one own
 	delegate(f);
 	await tick();
 	assert.equal(requests.length, 1);
-	assert.deepEqual(requests[0].transcript.map((row) => row.text), [
-		"What's ",
-		"next?",
-	]);
+	assert.deepEqual(
+		requests[0].transcript.map((row) => row.text),
+		["What's ", "next?"],
+	);
 	assert.equal(f.sent[1].type, "session.commentary.append");
 	assert.equal(f.sent[1].delegation_id, "item_opaque");
 	assert.equal(JSON.stringify(requests).includes("SECRET_RAW_AUDIO"), false);
@@ -127,16 +131,18 @@ Deno.test("sideband attaches before return, orders transcripts, executes one own
 	f.finish();
 	assert.equal((await control.finished).finalized, true);
 });
-Deno.test("sideband close preserves transport until provider finalization and saves exact receipt", async () => {
+test("sideband close preserves transport until provider finalization and saves exact receipt", async () => {
 	const f = fixture();
 	let saved = 0;
-	const control = await attachLiveSideband(base(f, {
-		onClosed: (result) => {
-			saved++;
-			assert.equal(result.seconds, 12);
-			return Promise.resolve();
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			onClosed: (result) => {
+				saved++;
+				assert.equal(result.seconds, 12);
+				return Promise.resolve();
+			},
+		}),
+	);
 	const pending = control.close();
 	assert.equal(f.disconnected(), false);
 	assert.equal(f.sent[1].type, "session.close");
@@ -145,23 +151,25 @@ Deno.test("sideband close preserves transport until provider finalization and sa
 	assert.equal(saved, 1);
 	assert.equal(f.disconnected(), true);
 });
-Deno.test("socket loss and close timeout never manufacture a provider receipt", async () => {
+test("socket loss and close timeout never manufacture a provider receipt", async () => {
 	for (const lose of [true, false]) {
 		const f = fixture();
 		let saved = 0;
-		const control = await attachLiveSideband(base(f, {
-			onClosed: () => {
-				saved++;
-				return Promise.resolve();
-			},
-		}));
+		const control = await attachLiveSideband(
+			base(f, {
+				onClosed: () => {
+					saved++;
+					return Promise.resolve();
+				},
+			}),
+		);
 		if (lose) f.lost();
 		else void control.close();
 		assert.equal((await control.finished).finalized, false);
 		assert.equal(saved, 0);
 	}
 });
-Deno.test("revocation while work runs closes and suppresses the late result", async () => {
+test("revocation while work runs closes and suppresses the late result", async () => {
 	const f = fixture();
 	let authorized = true;
 	let complete!: (value: string) => void;
@@ -179,14 +187,14 @@ Deno.test("revocation while work runs closes and suppresses the late result", as
 	authorized = false;
 	complete("private late result");
 	await tick();
-	assert.deepEqual(f.sent.map((event) => event.type), [
-		"session.instructions.append",
-		"session.close",
-	]);
+	assert.deepEqual(
+		f.sent.map((event) => event.type),
+		["session.instructions.append", "session.close"],
+	);
 	f.finish();
 	await control.finished;
 });
-Deno.test("closing cancels work and suppresses late completion even if executor ignores signal", async () => {
+test("closing cancels work and suppresses late completion even if executor ignores signal", async () => {
 	const f = fixture();
 	let complete!: (value: string) => void;
 	const control = await attachLiveSideband(
@@ -202,14 +210,14 @@ Deno.test("closing cancels work and suppresses late completion even if executor 
 	void control.close();
 	complete("late result");
 	await tick();
-	assert.deepEqual(f.sent.map((event) => event.type), [
-		"session.instructions.append",
-		"session.close",
-	]);
+	assert.deepEqual(
+		f.sent.map((event) => event.type),
+		["session.instructions.append", "session.close"],
+	);
 	f.finish();
 	await control.finished;
 });
-Deno.test("oversized or failed results are redacted and wrong-session close cannot reconcile", async () => {
+test("oversized or failed results are redacted and wrong-session close cannot reconcile", async () => {
 	const f = fixture();
 	let saved = 0;
 	const control = await attachLiveSideband(
@@ -231,13 +239,15 @@ Deno.test("oversized or failed results are redacted and wrong-session close cann
 	assert.equal((await control.finished).finalized, false);
 	assert.equal(saved, 0);
 });
-Deno.test("work and attach deadlines terminate adapters that ignore cancellation", async () => {
+test("work and attach deadlines terminate adapters that ignore cancellation", async () => {
 	const f = fixture();
 	await assert.rejects(
-		attachLiveSideband(base(f, {
-			connect: () => new Promise(() => {}),
-			limits: { attachMs: 5 },
-		})),
+		attachLiveSideband(
+			base(f, {
+				connect: () => new Promise(() => {}),
+				limits: { attachMs: 5 },
+			}),
+		),
 	);
 	const control = await attachLiveSideband(
 		base(f, { execute: () => new Promise(() => {}) }),
@@ -251,27 +261,29 @@ Deno.test("work and attach deadlines terminate adapters that ignore cancellation
 	f.finish();
 	await control.finished;
 });
-Deno.test("an unconfirmed write is not retried and late completion cannot replace its uncertainty result", async () => {
+test("an unconfirmed write is not retried and late completion cannot replace its uncertainty result", async () => {
 	for (const failure of ["rejection", "deadline"] as const) {
 		const f = fixture();
 		let writes = 0;
 		let complete!: (value: string) => void;
 		let executionSignal: AbortSignal | undefined;
 		const diagnostics: { stage: string }[] = [];
-		const control = await attachLiveSideband(base(f, {
-			limits: { workMs: 5, closeMs: 10 },
-			diagnostic: (event) => diagnostics.push(event),
-			execute: ({ signal }) => {
-				writes++;
-				executionSignal = signal;
-				// Persistence happened before the response failed or its deadline expired.
-				return failure === "rejection"
-					? Promise.reject(new Error("private persisted value"))
-					: new Promise((resolve) => {
-						complete = resolve;
-					});
-			},
-		}));
+		const control = await attachLiveSideband(
+			base(f, {
+				limits: { workMs: 5, closeMs: 10 },
+				diagnostic: (event) => diagnostics.push(event),
+				execute: ({ signal }) => {
+					writes++;
+					executionSignal = signal;
+					// Persistence happened before the response failed or its deadline expired.
+					return failure === "rejection"
+						? Promise.reject(new Error("private persisted value"))
+						: new Promise((resolve) => {
+								complete = resolve;
+							});
+				},
+			}),
+		);
 		delegate(f);
 		await new Promise((resolve) => setTimeout(resolve, 20));
 		const results = () =>
@@ -299,7 +311,7 @@ Deno.test("an unconfirmed write is not retried and late completion cannot replac
 		await control.finished;
 	}
 });
-Deno.test("production default allows voice work beyond the previous twelve-second cutoff", async () => {
+test("production default allows voice work beyond the previous twelve-second cutoff", async () => {
 	const f = fixture();
 	let completed = false;
 	let workTimer: ReturnType<typeof setTimeout> | undefined;
@@ -308,20 +320,22 @@ Deno.test("production default allows voice work beyond the previous twelve-secon
 	const result = new Promise<void>((resolve) => {
 		resultSent = resolve;
 	});
-	const control = await attachLiveSideband(base(f, {
-		limits: { closeMs: 10 },
-		diagnostic: (event) => {
-			if (event.stage === "commentary_sent") resultSent();
-		},
-		execute: async ({ signal }) => {
-			executionSignal = signal;
-			await new Promise((resolve) => {
-				workTimer = setTimeout(resolve, 13_000);
-			});
-			completed = true;
-			return "Verified the saved change.";
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			limits: { closeMs: 10 },
+			diagnostic: (event) => {
+				if (event.stage === "commentary_sent") resultSent();
+			},
+			execute: async ({ signal }) => {
+				executionSignal = signal;
+				await new Promise((resolve) => {
+					workTimer = setTimeout(resolve, 13_000);
+				});
+				completed = true;
+				return "Verified the saved change.";
+			},
+		}),
+	);
 	try {
 		delegate(f);
 		await result;
@@ -338,31 +352,35 @@ Deno.test("production default allows voice work beyond the previous twelve-secon
 		assert.equal(executionSignal?.aborted, true);
 	}
 });
-Deno.test("failed initial authorization never connects", async () => {
+test("failed initial authorization never connects", async () => {
 	const f = fixture();
 	let connects = 0;
 	await assert.rejects(
-		attachLiveSideband(base(f, {
-			authorize: () => Promise.resolve(false),
-			connect: () => {
-				connects++;
-				return Promise.resolve(f.socket);
-			},
-		})),
+		attachLiveSideband(
+			base(f, {
+				authorize: () => Promise.resolve(false),
+				connect: () => {
+					connects++;
+					return Promise.resolve(f.socket);
+				},
+			}),
+		),
 	);
 	assert.equal(connects, 0);
 });
 
-Deno.test("successful WebSocket upgrade keeps its fetch signal alive until socket cleanup", async () => {
+test("successful WebSocket upgrade keeps its fetch signal alive until socket cleanup", async () => {
 	const f = fixture();
 	let connectedSignal: AbortSignal | undefined;
-	const controller = await attachLiveSideband(base(f, {
-		connect: (_id, _key, signal) => {
-			connectedSignal = signal;
-			signal.addEventListener("abort", () => f.socket.close());
-			return Promise.resolve(f.socket);
-		},
-	}));
+	const controller = await attachLiveSideband(
+		base(f, {
+			connect: (_id, _key, signal) => {
+				connectedSignal = signal;
+				signal.addEventListener("abort", () => f.socket.close());
+				return Promise.resolve(f.socket);
+			},
+		}),
+	);
 	assert.ok(connectedSignal);
 	assert.equal(connectedSignal.aborted, false);
 	assert.equal(f.disconnected(), false);
@@ -371,19 +389,24 @@ Deno.test("successful WebSocket upgrade keeps its fetch signal alive until socke
 	assert.equal(f.disconnected(), true);
 });
 
-Deno.test("voice delegation preserves typed history before new speech with untrusted speaker roles", async () => {
+test("voice delegation preserves typed history before new speech with untrusted speaker roles", async () => {
 	const f = fixture();
 	const requests: VoiceDelegationRequest[] = [];
-	const control = await attachLiveSideband(base(f, {
-		history: [{ role: "user", content: "Create task Ship" }, {
-			role: "assistant",
-			content: "Due tomorrow?",
-		}],
-		execute: (request) => {
-			requests.push(request);
-			return Promise.resolve("Created.");
-		},
-	}));
+	const control = await attachLiveSideband(
+		base(f, {
+			history: [
+				{ role: "user", content: "Create task Ship" },
+				{
+					role: "assistant",
+					content: "Due tomorrow?",
+				},
+			],
+			execute: (request) => {
+				requests.push(request);
+				return Promise.resolve("Created.");
+			},
+		}),
+	);
 	f.emit({
 		type: "session.input_transcript.delta",
 		event_id: "new-speech",
@@ -395,16 +418,17 @@ Deno.test("voice delegation preserves typed history before new speech with untru
 	await tick();
 	assert.deepEqual(
 		requests[0].transcript.map((row) => [row.speaker, row.text]),
-		[["user", "Create task Ship"], ["assistant", "Due tomorrow?"], [
-			"user",
-			"Yes",
-		]],
+		[
+			["user", "Create task Ship"],
+			["assistant", "Due tomorrow?"],
+			["user", "Yes"],
+		],
 	);
 	f.finish();
 	await control.finished;
 });
 
-Deno.test("sideband diagnostics expose stages without transcript, IDs, keys or provider errors", async () => {
+test("sideband diagnostics expose stages without transcript, IDs, keys or provider errors", async () => {
 	const f = fixture();
 	const events: unknown[] = [];
 	const control = await attachLiveSideband(
@@ -438,7 +462,7 @@ Deno.test("sideband diagnostics expose stages without transcript, IDs, keys or p
 	await control.finished;
 });
 
-Deno.test("sideband diagnostics distinguish ignored delegation and timed out work", async () => {
+test("sideband diagnostics distinguish ignored delegation and timed out work", async () => {
 	const f = fixture();
 	const events: { stage: string; code?: string }[] = [];
 	const control = await attachLiveSideband(
@@ -455,25 +479,28 @@ Deno.test("sideband diagnostics distinguish ignored delegation and timed out wor
 	delegate(f);
 	await new Promise((resolve) => setTimeout(resolve, 15));
 	assert.ok(
-		events.some((row) =>
-			row.stage === "delegation_ignored" && row.code === "invalid_delegation"
+		events.some(
+			(row) =>
+				row.stage === "delegation_ignored" && row.code === "invalid_delegation",
 		),
 	);
 	assert.ok(
-		events.some((row) =>
-			row.stage === "execution_failed" && row.code === "deadline_or_cancelled"
+		events.some(
+			(row) =>
+				row.stage === "execution_failed" &&
+				row.code === "deadline_or_cancelled",
 		),
 	);
 	assert.ok(
-		events.some((row) =>
-			row.stage === "commentary_sent" && row.code === "fallback"
+		events.some(
+			(row) => row.stage === "commentary_sent" && row.code === "fallback",
 		),
 	);
 	f.finish();
 	await control.finished;
 });
 
-Deno.test("sideband correlates commentary acknowledgement and allowlists provider rejection fields", async () => {
+test("sideband correlates commentary acknowledgement and allowlists provider rejection fields", async () => {
 	const f = fixture();
 	const events: {
 		stage: string;
@@ -509,10 +536,12 @@ Deno.test("sideband correlates commentary acknowledgement and allowlists provide
 		},
 	});
 	assert.ok(
-		events.some((row) =>
-			row.stage === "commentary_rejected" &&
-			row.providerCode === "invalid_delegation_id" &&
-			row.providerParam === "delegation_id" && row.correlated
+		events.some(
+			(row) =>
+				row.stage === "commentary_rejected" &&
+				row.providerCode === "invalid_delegation_id" &&
+				row.providerParam === "delegation_id" &&
+				row.correlated,
 		),
 	);
 	f.emit({
@@ -526,9 +555,11 @@ Deno.test("sideband correlates commentary acknowledgement and allowlists provide
 		},
 	});
 	assert.ok(
-		events.some((row) =>
-			row.stage === "provider_error" && row.providerCode === "other" &&
-			!row.correlated
+		events.some(
+			(row) =>
+				row.stage === "provider_error" &&
+				row.providerCode === "other" &&
+				!row.correlated,
 		),
 	);
 	assert.ok(!JSON.stringify(events).includes("private"));
@@ -537,7 +568,7 @@ Deno.test("sideband correlates commentary acknowledgement and allowlists provide
 	await control.finished;
 });
 
-Deno.test("routine reflected audio and unrelated events do not emit diagnostics", async () => {
+test("routine reflected audio and unrelated events do not emit diagnostics", async () => {
 	const f = fixture();
 	const events: unknown[] = [];
 	const control = await attachLiveSideband(
@@ -560,13 +591,17 @@ Deno.test("routine reflected audio and unrelated events do not emit diagnostics"
 	await control.finished;
 });
 
-Deno.test("sideband sends one English greeting for new and resumed sessions without graph work", async () => {
-	for (
-		const history of [[], [{
-			role: "user" as const,
-			content: "Private earlier question",
-		}, { role: "assistant" as const, content: "Private earlier answer" }]]
-	) {
+test("sideband sends one English greeting for new and resumed sessions without graph work", async () => {
+	for (const history of [
+		[],
+		[
+			{
+				role: "user" as const,
+				content: "Private earlier question",
+			},
+			{ role: "assistant" as const, content: "Private earlier answer" },
+		],
+	]) {
 		const f = fixture();
 		let executions = 0;
 		const diagnostics: unknown[] = [];
@@ -605,8 +640,8 @@ Deno.test("sideband sends one English greeting for new and resumed sessions with
 		assert.equal(f.sent.length, 1);
 		assert.equal(executions, 0);
 		assert.equal(
-			diagnostics.filter((event) =>
-				(event as { stage: string }).stage === "greeting_accepted"
+			diagnostics.filter(
+				(event) => (event as { stage: string }).stage === "greeting_accepted",
 			).length,
 			1,
 		);
@@ -616,7 +651,7 @@ Deno.test("sideband sends one English greeting for new and resumed sessions with
 	}
 });
 
-Deno.test("a rejected greeting is not retried and does not disable normal delegation", async () => {
+test("a rejected greeting is not retried and does not disable normal delegation", async () => {
 	const f = fixture();
 	const diagnostics: { stage: string }[] = [];
 	const control = await attachLiveSideband(

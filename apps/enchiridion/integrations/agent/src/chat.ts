@@ -15,12 +15,16 @@ export const parseChatInput = (value: unknown): ChatInput => {
 	}
 	const input = value as Record<string, unknown>;
 	if (
-		Object.keys(input).some((key) =>
-			!["message", "history", "timeZone"].includes(key)
-		) || typeof input.message !== "string" || !input.message.trim() ||
-		input.message.length > 4000 || !Array.isArray(input.history) ||
+		Object.keys(input).some(
+			(key) => !["message", "history", "timeZone"].includes(key),
+		) ||
+		typeof input.message !== "string" ||
+		!input.message.trim() ||
+		input.message.length > 4000 ||
+		!Array.isArray(input.history) ||
 		input.history.length > 20
-	) throw new Error("Invalid chat");
+	)
+		throw new Error("Invalid chat");
 	const history = input.history.map((value) => {
 		if (!value || typeof value !== "object" || Array.isArray(value)) {
 			throw new Error("Invalid history");
@@ -29,9 +33,11 @@ export const parseChatInput = (value: unknown): ChatInput => {
 		if (
 			Object.keys(row).some((key) => !["role", "content"].includes(key)) ||
 			!["user", "assistant"].includes(String(row.role)) ||
-			typeof row.content !== "string" || !row.content.trim() ||
+			typeof row.content !== "string" ||
+			!row.content.trim() ||
 			row.content.length > 4000
-		) throw new Error("Invalid history");
+		)
+			throw new Error("Invalid history");
 		return { role: row.role as "user" | "assistant", content: row.content };
 	});
 	if (
@@ -39,7 +45,8 @@ export const parseChatInput = (value: unknown): ChatInput => {
 			(size, row) => size + row.content.length,
 			input.message.length,
 		) > 16000
-	) throw new Error("Chat too large");
+	)
+		throw new Error("Chat too large");
 	if (input.timeZone !== undefined) {
 		if (typeof input.timeZone !== "string" || input.timeZone.length > 100) {
 			throw new Error("Invalid timezone");
@@ -49,7 +56,7 @@ export const parseChatInput = (value: unknown): ChatInput => {
 	return {
 		message: input.message,
 		history,
-		...input.timeZone ? { timeZone: input.timeZone as string } : {},
+		...(input.timeZone ? { timeZone: input.timeZone as string } : {}),
 	};
 };
 export const chatDelegation = (
@@ -59,20 +66,26 @@ export const chatDelegation = (
 	delegationID: crypto.randomUUID(),
 	offsetMs: 0,
 	signal,
-	transcript: [...input.history, {
-		role: "user" as const,
-		content: input.message,
-	}].map((row, index): VoiceTranscriptFragment => ({
-		speaker: row.role,
-		text: row.content,
-		startMs: index,
-		endMs: index,
-	})),
+	transcript: [
+		...input.history,
+		{
+			role: "user" as const,
+			content: input.message,
+		},
+	].map(
+		(row, index): VoiceTranscriptFragment => ({
+			speaker: row.role,
+			text: row.content,
+			startMs: index,
+			endMs: index,
+		}),
+	),
 });
 export const readChatInput = async (request: Request): Promise<ChatInput> => {
 	const reader = request.body?.getReader();
 	if (!reader) throw new Error("Missing chat body");
-	let expired = false, size = 0;
+	let expired = false,
+		size = 0;
 	const timer = setTimeout(() => {
 		expired = true;
 		void reader.cancel().catch(() => {});

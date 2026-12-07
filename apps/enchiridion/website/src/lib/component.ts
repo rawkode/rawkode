@@ -39,11 +39,12 @@ export const defaultComponent = (kind: ComponentKind): NoteComponent => {
 			drawing: "Drawing",
 			link: "Link",
 		}[kind],
-		source: kind === "diagram"
-			? "direction: right\nIdea -> Note: write\nNote -> Diagram: visualize"
-			: kind === "mermaid"
-			? "flowchart LR\n  Idea --> Note\n  Note --> Diagram"
-			: "",
+		source:
+			kind === "diagram"
+				? "direction: right\nIdea -> Note: write\nNote -> Diagram: visualize"
+				: kind === "mermaid"
+					? "flowchart LR\n  Idea --> Note\n  Note --> Diagram"
+					: "",
 	};
 	if (kind === "drawing") component.drawing = { elements: [] };
 	return component;
@@ -96,10 +97,12 @@ export const elementPath = (element: DrawingElement): string => {
 	if (element.kind === "pen") {
 		return (
 			`M ${first.x} ${first.y} ` +
-			(element.points.length === 1 ? `l .1 0` : element.points
-				.slice(1)
-				.map((point) => `L ${point.x} ${point.y}`)
-				.join(" "))
+			(element.points.length === 1
+				? `l .1 0`
+				: element.points
+						.slice(1)
+						.map((point) => `L ${point.x} ${point.y}`)
+						.join(" "))
 		);
 	}
 	if (element.kind !== "arrow") return "";

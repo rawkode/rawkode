@@ -61,7 +61,7 @@ export const loadTodayContext = async (
 	if (!response.ok) {
 		throw new Error("Your connected services could not be loaded.");
 	}
-	const result = await response.json() as {
+	const result = (await response.json()) as {
 		data?: TodayData;
 		errors?: unknown[];
 	};
@@ -92,27 +92,31 @@ export const layoutDayEvents = (
 	const dayStart = new Date(`${date}T00:00:00`);
 	const dayEnd = new Date(dayStart);
 	dayEnd.setDate(dayEnd.getDate() + 1);
-	const slots = events.flatMap((event): CalendarSlot[] => {
-		if (!event.start || isAllDayEvent(event)) return [];
-		const start = new Date(event.start);
-		if (!Number.isFinite(start.getTime())) return [];
-		const parsedEnd = event.end ? new Date(event.end) : null;
-		const end = parsedEnd && parsedEnd > start
-			? parsedEnd
-			: new Date(start.getTime() + 30 * 60000);
-		if (end <= dayStart || start >= dayEnd) return [];
-		const from = start < dayStart
-			? 0
-			: start.getHours() * 60 + start.getMinutes();
-		const to = end >= dayEnd ? 1440 : end.getHours() * 60 + end.getMinutes();
-		return [{
-			event,
-			start: from,
-			end: Math.max(from + MIN_CALENDAR_EVENT_MINUTES, to),
-			column: 0,
-			columns: 1,
-		}];
-	}).sort((a, b) => a.start - b.start || b.end - a.end);
+	const slots = events
+		.flatMap((event): CalendarSlot[] => {
+			if (!event.start || isAllDayEvent(event)) return [];
+			const start = new Date(event.start);
+			if (!Number.isFinite(start.getTime())) return [];
+			const parsedEnd = event.end ? new Date(event.end) : null;
+			const end =
+				parsedEnd && parsedEnd > start
+					? parsedEnd
+					: new Date(start.getTime() + 30 * 60000);
+			if (end <= dayStart || start >= dayEnd) return [];
+			const from =
+				start < dayStart ? 0 : start.getHours() * 60 + start.getMinutes();
+			const to = end >= dayEnd ? 1440 : end.getHours() * 60 + end.getMinutes();
+			return [
+				{
+					event,
+					start: from,
+					end: Math.max(from + MIN_CALENDAR_EVENT_MINUTES, to),
+					column: 0,
+					columns: 1,
+				},
+			];
+		})
+		.sort((a, b) => a.start - b.start || b.end - a.end);
 	let group: CalendarSlot[] = [];
 	let groupEnd = -1;
 	const finishGroup = () => {
@@ -123,9 +127,9 @@ export const layoutDayEvents = (
 	for (const slot of slots) {
 		if (slot.start >= groupEnd) finishGroup();
 		const occupied = new Set(
-			group.filter((other) => other.end > slot.start).map((other) =>
-				other.column
-			),
+			group
+				.filter((other) => other.end > slot.start)
+				.map((other) => other.column),
 		);
 		while (occupied.has(slot.column)) slot.column++;
 		group.push(slot);

@@ -13,16 +13,16 @@ let _t = tasks
 
 tasks: {
 	install: schema.#Task & {
-		command: "deno"
-		args: ["install", "--frozen"]
-		inputs: ["deno.json", "deno.lock", "package.json", "**/deno.json"]
+		command: "bun"
+		args: ["install", "--frozen-lockfile"]
+		inputs: ["package.json", "bun.lock", "**/package.json"]
 		hermetic: false
 		cache: mode: "never"
 	}
 	validate: schema.#Task & {
 		description: "Validate formatting, types, and tests before production deployment"
-		command:     "deno"
-		args: ["task", "verify"]
+		command:     "bun"
+		args: ["run", "verify"]
 		inputs: ["**/*"]
 		dependsOn: [install]
 		hermetic: false
@@ -30,8 +30,8 @@ tasks: {
 	}
 	productionPlan: schema.#Task & {
 		description: "Inspect production changes without applying them"
-		command:     "deno"
-		args: ["task", "deploy", "--stage", "production", "--dry-run"]
+		command:     "bun"
+		args: ["run", "deploy", "--stage", "production", "--dry-run"]
 		// CI selects tasks from changed inputs; uncached does not mean always selected.
 		inputs: ["**/*"]
 		dependsOn: [install]
@@ -40,8 +40,8 @@ tasks: {
 	}
 	productionDeploy: schema.#Task & {
 		description: "Apply the validated production stack noninteractively"
-		command:     "deno"
-		args: ["task", "deploy", "--stage", "production", "--yes"]
+		command:     "bun"
+		args: ["run", "deploy", "--stage", "production", "--yes"]
 		inputs: ["**/*"]
 		dependsOn: [validate, productionPlan]
 		hermetic: false
@@ -84,12 +84,12 @@ ci: {
 				with: "node-version": "24"
 			}
 		}, {
-			id:       "enchiridion.deno"
-			label:    "Setup Deno"
+			id:       "enchiridion.bun"
+			label:    "Setup Bun"
 			priority: 15
 			provider: github: {
-				uses: "denoland/setup-deno@v2"
-				with: "deno-version": "2.9.5"
+				uses: "oven-sh/setup-bun@v2"
+				with: "bun-version-file": "apps/enchiridion/package.json"
 			}
 		}]
 	}]

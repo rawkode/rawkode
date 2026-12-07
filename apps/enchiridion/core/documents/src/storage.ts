@@ -26,7 +26,7 @@ interface DocumentRow {
 // Stay below SQLite's 2 MB row limit without cutting a Unicode surrogate pair.
 const noteChunks = (json: string): string[] => {
 	const chunks: string[] = [];
-	for (let offset = 0; offset < json.length;) {
+	for (let offset = 0; offset < json.length; ) {
 		let end = Math.min(offset + 256 * 1024, json.length);
 		if (end < json.length && /[\uD800-\uDBFF]/.test(json[end - 1]!)) end--;
 		chunks.push(json.slice(offset, end));
@@ -43,9 +43,11 @@ const validateId = (id: string): void => {
 
 const validateEntityId = (id: string): void => {
 	if (
-		!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-			.test(id)
-	) throw new Error("Invalid entity ID");
+		!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+			id,
+		)
+	)
+		throw new Error("Invalid entity ID");
 };
 
 const referencedEntities = (note: NoteDocument): string[] => {
@@ -58,9 +60,11 @@ const referencedEntities = (note: NoteDocument): string[] => {
 			!Array.isArray(value) &&
 			(value as { type?: unknown }).type === "entity"
 		) {
-			const entity = (value as {
-				attrs?: { entity?: Partial<CanonicalEntityReference> };
-			}).attrs?.entity;
+			const entity = (
+				value as {
+					attrs?: { entity?: Partial<CanonicalEntityReference> };
+				}
+			).attrs?.entity;
 			if (entity?.version === 1 && typeof entity.entityId === "string") {
 				ids.add(entity.entityId);
 			}
@@ -85,7 +89,8 @@ const readDocument = (
 		| DocumentRow
 		| undefined;
 	if (!row) return null;
-	const chunks = db.select({ content: documentChunks.content })
+	const chunks = db
+		.select({ content: documentChunks.content })
 		.from(documentChunks)
 		.where(eq(documentChunks.documentId, id))
 		.orderBy(asc(documentChunks.position))
@@ -121,18 +126,23 @@ export const createDocumentStore = (
 		if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
 			throw new Error("Invalid document limit");
 		}
-		return db.select({
-			id: documents.id,
-			revision: documents.revision,
-			createdAt: documents.createdAt,
-			updatedAt: documents.updatedAt,
-		}).from(documents).where(
-			and(
-				gte(documents.id, prefix),
-				lt(documents.id, prefixUpperBound(prefix)),
-			),
-		)
-			.orderBy(asc(documents.id)).limit(limit).all() as DocumentSummary[];
+		return db
+			.select({
+				id: documents.id,
+				revision: documents.revision,
+				createdAt: documents.createdAt,
+				updatedAt: documents.updatedAt,
+			})
+			.from(documents)
+			.where(
+				and(
+					gte(documents.id, prefix),
+					lt(documents.id, prefixUpperBound(prefix)),
+				),
+			)
+			.orderBy(asc(documents.id))
+			.limit(limit)
+			.all() as DocumentSummary[];
 	};
 	const backlinks = (
 		entityIds: string | readonly string[],
@@ -150,27 +160,34 @@ export const createDocumentStore = (
 		}
 		const matches = ids.flatMap((_, offset) => {
 			if (offset % 90 !== 0) return [];
-			return db.select({
-				id: documents.id,
-				entityId: documentEntityRefs.entityId,
-				revision: documents.revision,
-				createdAt: documents.createdAt,
-				updatedAt: documents.updatedAt,
-			}).from(documentEntityRefs).innerJoin(
-				documents,
-				eq(documentEntityRefs.documentId, documents.id),
-			).where(
-				inArray(documentEntityRefs.entityId, ids.slice(offset, offset + 90)),
-			)
-				.orderBy(desc(documents.updatedAt), asc(documents.id)).limit(limit)
+			return db
+				.select({
+					id: documents.id,
+					entityId: documentEntityRefs.entityId,
+					revision: documents.revision,
+					createdAt: documents.createdAt,
+					updatedAt: documents.updatedAt,
+				})
+				.from(documentEntityRefs)
+				.innerJoin(documents, eq(documentEntityRefs.documentId, documents.id))
+				.where(
+					inArray(documentEntityRefs.entityId, ids.slice(offset, offset + 90)),
+				)
+				.orderBy(desc(documents.updatedAt), asc(documents.id))
+				.limit(limit)
 				.all() as DocumentBacklink[];
 		});
-		return [...new Map(
-			matches.sort((left, right) =>
-				right.updatedAt.localeCompare(left.updatedAt) ||
-				left.id.localeCompare(right.id)
-			).map((match) => [match.id, match]),
-		).values()].slice(0, limit);
+		return [
+			...new Map(
+				matches
+					.sort(
+						(left, right) =>
+							right.updatedAt.localeCompare(left.updatedAt) ||
+							left.id.localeCompare(right.id),
+					)
+					.map((match) => [match.id, match]),
+			).values(),
+		].slice(0, limit);
 	};
 	const save = (
 		id: string,
@@ -180,9 +197,11 @@ export const createDocumentStore = (
 		validateId(id);
 		if (
 			expectedRevision !== null &&
-			(!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 ||
+			(!Number.isSafeInteger(expectedRevision) ||
+				expectedRevision < 1 ||
 				expectedRevision >= Number.MAX_SAFE_INTEGER)
-		) throw new Error("Invalid document revision");
+		)
+			throw new Error("Invalid document revision");
 		const note = parseNote(value);
 		const chunks = noteChunks(JSON.stringify(note));
 		return db.transaction((tx) => {
@@ -198,33 +217,39 @@ export const createDocumentStore = (
 				createdAt: current?.createdAt ?? timestamp,
 				updatedAt: timestamp,
 			};
-			tx.insert(documents).values({
-				id,
-				revision: document.revision,
-				createdAt: document.createdAt,
-				updatedAt: document.updatedAt,
-			}).onConflictDoUpdate({
-				target: documents.id,
-				set: {
+			tx.insert(documents)
+				.values({
+					id,
 					revision: document.revision,
+					createdAt: document.createdAt,
 					updatedAt: document.updatedAt,
-				},
-			}).run();
+				})
+				.onConflictDoUpdate({
+					target: documents.id,
+					set: {
+						revision: document.revision,
+						updatedAt: document.updatedAt,
+					},
+				})
+				.run();
 			tx.delete(documentChunks).where(eq(documentChunks.documentId, id)).run();
 			// Keep each statement below SQLite's 100-bound-parameter limit. A
 			// single multi-row insert would make otherwise-valid large notes fail.
 			chunks.forEach((content, position) => {
-				tx.insert(documentChunks).values({
-					documentId: id,
-					position,
-					content,
-				}).run();
+				tx.insert(documentChunks)
+					.values({
+						documentId: id,
+						position,
+						content,
+					})
+					.run();
 			});
-			tx.delete(documentEntityRefs).where(
-				eq(documentEntityRefs.documentId, id),
-			).run();
+			tx.delete(documentEntityRefs)
+				.where(eq(documentEntityRefs.documentId, id))
+				.run();
 			for (const entityId of referencedEntities(note)) {
-				tx.insert(documentEntityRefs).values({ documentId: id, entityId })
+				tx.insert(documentEntityRefs)
+					.values({ documentId: id, entityId })
 					.run();
 			}
 			return { ok: true, document };

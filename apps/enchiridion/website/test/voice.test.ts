@@ -1,9 +1,9 @@
-import { expect } from "expect";
+import { expect, test } from "bun:test";
 import { forwardVoiceRequest } from "../src/lib/voice.ts";
 
 const origin = "https://enchiridion.rawkode.academy";
 
-Deno.test("voice proxy forwards POST status and rejects GET status", async () => {
+test("voice proxy forwards POST status and rejects GET status", async () => {
 	let calls = 0;
 	const binding = {
 		fetch: (input: RequestInfo | URL) => {
@@ -21,15 +21,17 @@ Deno.test("voice proxy forwards POST status and rejects GET status", async () =>
 	expect(response.status).toBe(200);
 	expect(await response.json()).toEqual({ receipts: [] });
 	expect(
-		(await forwardVoiceRequest(
-			new Request(`${origin}/api/voice/status`),
-			binding,
-		)).status,
+		(
+			await forwardVoiceRequest(
+				new Request(`${origin}/api/voice/status`),
+				binding,
+			)
+		).status,
 	).toBe(405);
 	expect(calls).toBe(1);
 });
 
-Deno.test("voice proxy preserves protocol authentication without forwarding ambient credentials", async () => {
+test("voice proxy preserves protocol authentication without forwarding ambient credentials", async () => {
 	const request = new Request(`${origin}/api/voice/sessions`, {
 		method: "POST",
 		headers: {
@@ -64,16 +66,19 @@ Deno.test("voice proxy preserves protocol authentication without forwarding ambi
 				device: "iphone",
 				requestID: "request",
 			});
-			return Response.json({ error: "Voice is not configured" }, {
-				status: 503,
-			});
+			return Response.json(
+				{ error: "Voice is not configured" },
+				{
+					status: 503,
+				},
+			);
 		},
 	});
 	expect(calls).toBe(1);
 	expect(response.status).toBe(503);
 });
 
-Deno.test("voice proxy does not expose unrecognized worker routes or methods", async () => {
+test("voice proxy does not expose unrecognized worker routes or methods", async () => {
 	const binding = {
 		fetch: () => {
 			throw new Error("Must not forward");
@@ -87,9 +92,11 @@ Deno.test("voice proxy does not expose unrecognized worker routes or methods", a
 		expect(response.status).toBe(404);
 	}
 	expect(
-		(await forwardVoiceRequest(
-			new Request(`${origin}/api/voice/sessions`),
-			binding,
-		)).status,
+		(
+			await forwardVoiceRequest(
+				new Request(`${origin}/api/voice/sessions`),
+				binding,
+			)
+		).status,
 	).toBe(405);
 });

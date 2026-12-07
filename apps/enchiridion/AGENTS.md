@@ -17,9 +17,11 @@
 - Declare generated secrets in the owning Worker's deployment and bind them
   through Cloudflare Secrets Store. Keep stable random resource IDs and retain
   old encryption keys during rotation; do not duplicate secret values in `.env`.
-- Manage Cloudflare deployments and migrations through Alchemy v2. Use Deno for
-  workspace dependency management, checks, formatting, and tests; Alchemy's CLI
-  and its Worker runtime tooling run under Node.
+- Manage Cloudflare deployments and migrations through Alchemy v2. Use Bun for
+  workspace dependency management, scripts, and tests (`bun run test`, never
+  bare `bun test`, which lacks the timeout and isolation flags); Biome formats
+  and lints; `tsc` checks types. Alchemy's CLI, its Worker runtime tooling and
+  the build scripts run under Node.
 - OAuth owns credentials, encrypted tokens, provider authorization, and service
   grants. Integration Workers request access through the named OAuth binding.
 - Keep admin RPC entrypoints private. Only trusted callers may assert an owner.

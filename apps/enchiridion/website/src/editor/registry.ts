@@ -37,7 +37,7 @@ const request = async <T>(
 		signal,
 	});
 	if (!response.ok) throw new Error(unavailable);
-	const result = await response.json() as { data?: T; errors?: unknown[] };
+	const result = (await response.json()) as { data?: T; errors?: unknown[] };
 	if (result.errors?.length || !result.data) {
 		throw new Error(unavailable);
 	}
@@ -144,18 +144,17 @@ const canonicalSearch = async (
 	definition: EditorEntityDefinition,
 	query: string,
 ): Promise<CanonicalEntityReference[]> =>
-	(await searchCanonicalEntities(query, rootByKind[definition.kind])).filter(
-		(entity) =>
+	(await searchCanonicalEntities(query, rootByKind[definition.kind]))
+		.filter((entity) =>
 			entity.tagIds.includes(integrationTagByDefinition[definition.id]!),
-	).map(
-		(entity) => ({
+		)
+		.map((entity) => ({
 			version: 1,
 			entityId: entity.id,
 			fallbackLabel: entity.label,
 			displayText: entity.label,
 			presentation: "mention",
-		}),
-	);
+		}));
 
 const entities = (manifest: EditorIntegrationManifest): RegisteredEntity[] =>
 	manifest.entities.map((definition) => ({

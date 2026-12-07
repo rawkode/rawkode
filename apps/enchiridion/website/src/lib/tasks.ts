@@ -36,9 +36,12 @@ const readBody = async (request: Request): Promise<unknown> => {
 const mutationResponse = (result: TaskMutationResult) =>
 	result.ok
 		? Response.json({ task: result.task })
-		: Response.json({ error: result.error, task: result.task }, {
-			status: result.error === "not_found" ? 404 : 409,
-		});
+		: Response.json(
+				{ error: result.error, task: result.task },
+				{
+					status: result.error === "not_found" ? 404 : 409,
+				},
+			);
 /** The caller supplies the authenticated owner's RPC; identity never comes from JSON. */
 export const handleTasksRequest = async (
 	request: Request,
@@ -60,9 +63,12 @@ export const handleTasksRequest = async (
 		const cursor = query.get("cursor") ?? undefined,
 			limit = Number(query.get("limit") ?? 100);
 		if (
-			cursor !== undefined && !validTaskId(cursor) ||
-			!Number.isSafeInteger(limit) || limit < 1 || limit > 100
-		) return Response.json({ error: "Invalid task page" }, { status: 400 });
+			(cursor !== undefined && !validTaskId(cursor)) ||
+			!Number.isSafeInteger(limit) ||
+			limit < 1 ||
+			limit > 100
+		)
+			return Response.json({ error: "Invalid task page" }, { status: 400 });
 		return Response.json(await api.listTasks({ cursor, limit }));
 	}
 	if (request.method !== "POST") {
@@ -70,16 +76,20 @@ export const handleTasksRequest = async (
 	}
 	if (
 		request.headers.get("Content-Type")?.split(";")[0].trim() !==
-			"application/json"
-	) return Response.json({ error: "Expected JSON" }, { status: 415 });
+		"application/json"
+	)
+		return Response.json({ error: "Expected JSON" }, { status: 415 });
 	let input;
 	try {
 		const body = await readBody(request);
 		input = taskId ? parseUpdateTask(body) : parseCreateTask(body);
 	} catch {
-		return Response.json({ error: "Invalid task fields or revision" }, {
-			status: 400,
-		});
+		return Response.json(
+			{ error: "Invalid task fields or revision" },
+			{
+				status: 400,
+			},
+		);
 	}
 	const provenance = {
 		actor: ownerId,
@@ -98,9 +108,12 @@ export const handleTasksRequest = async (
 		// Known validation messages only; operational failures must remain server errors.
 		if (
 			error instanceof Error &&
-			["Linked entity not found", "Project must reference a project entity"]
-				.includes(error.message)
-		) return Response.json({ error: error.message }, { status: 400 });
+			[
+				"Linked entity not found",
+				"Project must reference a project entity",
+			].includes(error.message)
+		)
+			return Response.json({ error: error.message }, { status: 400 });
 		throw error;
 	}
 };

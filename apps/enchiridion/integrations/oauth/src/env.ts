@@ -15,10 +15,12 @@ export interface OAuthEnv {
 
 export const websiteOrigin = (env: OAuthEnv): string => {
 	const url = new URL(env.WEBSITE_ORIGIN);
-	const local = url.protocol === "http:" &&
+	const local =
+		url.protocol === "http:" &&
 		["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 	if (
-		(!local && url.protocol !== "https:") || url.origin !== env.WEBSITE_ORIGIN
+		(!local && url.protocol !== "https:") ||
+		url.origin !== env.WEBSITE_ORIGIN
 	) {
 		throw new Error(
 			"WEBSITE_ORIGIN must be an HTTPS origin (HTTP loopback is allowed locally).",

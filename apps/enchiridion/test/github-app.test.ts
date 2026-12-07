@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type { EntitiesApi, ProjectionBatch } from "@enchiridion/entities";
 import {
@@ -49,10 +50,11 @@ const signature = async (secret: string, body: Uint8Array) => {
 			await crypto.subtle.sign("HMAC", key, body as BufferSource),
 		),
 	]
-		.map((byte) => byte.toString(16).padStart(2, "0")).join("");
+		.map((byte) => byte.toString(16).padStart(2, "0"))
+		.join("");
 };
 
-Deno.test("GitHub verifies exact webhook bytes before decoding JSON", async () => {
+test("GitHub verifies exact webhook bytes before decoding JSON", async () => {
 	const secret = "webhook-secret";
 	const body = new TextEncoder().encode('{"installation":{"id":42}}');
 	const request = new Request("https://example.test/github/webhook", {
@@ -86,19 +88,24 @@ Deno.test("GitHub verifies exact webhook bytes before decoding JSON", async () =
 	);
 });
 
-Deno.test("GitHub installation claims are single-use and owner-bound", async () => {
+test("GitHub installation claims are single-use and owner-bound", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/migrations",
 	);
 	try {
 		const stateA = await beginInstallation(db, "owner-a", 1_000);
 		assert.deepEqual(
-			await claimInstallation(db, stateA, {
-				installationId: identity.installationId,
-				accountId: identity.accountId,
-				accountLogin: identity.accountLogin,
-				targetType: identity.targetType,
-			}, 1_001),
+			await claimInstallation(
+				db,
+				stateA,
+				{
+					installationId: identity.installationId,
+					accountId: identity.accountId,
+					accountLogin: identity.accountLogin,
+					targetType: identity.targetType,
+				},
+				1_001,
+			),
 			identity,
 		);
 		await assert.rejects(
@@ -116,7 +123,7 @@ Deno.test("GitHub installation claims are single-use and owner-bound", async () 
 	}
 });
 
-Deno.test("GitHub webhook delivery dedupe does not replay cursor mutations", async () => {
+test("GitHub webhook delivery dedupe does not replay cursor mutations", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -128,23 +135,27 @@ Deno.test("GitHub webhook delivery dedupe does not replay cursor mutations", asy
 			await recordWebhook(local, "0123456789abcdef", "issues", payload),
 			{ duplicate: false },
 		);
-		const generation = sqlite.query(
-			"SELECT generation FROM github_sync_cursors WHERE kind='issues' AND repository_id='9'",
-		).get()?.generation;
+		const generation = sqlite
+			.query(
+				"SELECT generation FROM github_sync_cursors WHERE kind='issues' AND repository_id='9'",
+			)
+			.get()?.generation;
 		assert.deepEqual(
 			await recordWebhook(local, "0123456789abcdef", "issues", payload),
 			{ duplicate: true },
 		);
 		assert.equal(
-			sqlite.query(
-				"SELECT generation FROM github_sync_cursors WHERE kind='issues' AND repository_id='9'",
-			).get()?.generation,
+			sqlite
+				.query(
+					"SELECT generation FROM github_sync_cursors WHERE kind='issues' AND repository_id='9'",
+				)
+				.get()?.generation,
 			generation,
 		);
 		assert.equal(
-			sqlite.query(
-				"SELECT count(*) AS count FROM github_webhook_deliveries",
-			).get()?.count,
+			sqlite
+				.query("SELECT count(*) AS count FROM github_webhook_deliveries")
+				.get()?.count,
 			1,
 		);
 	} finally {
@@ -152,43 +163,39 @@ Deno.test("GitHub webhook delivery dedupe does not replay cursor mutations", asy
 	}
 });
 
-Deno.test("GitHub installation deletion archives source observations in bounded pages", async () => {
+test("GitHub installation deletion archives source observations in bounded pages", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
 	try {
 		const local = db as unknown as InstallationDatabase;
 		await initializeInstallation(local, identity);
-		await db.prepare(
-			`INSERT INTO github_records
+		await db
+			.prepare(
+				`INSERT INTO github_records
 		   (resource_type,resource_id,repository_id,data,source_revision,active,generation)
 		   VALUES ('user','U_1','','{}','active:user',1,'generation')`,
-		).run();
-		await recordWebhook(
-			local,
-			"fedcba9876543210",
-			"installation",
-			{ action: "deleted" },
-		);
+			)
+			.run();
+		await recordWebhook(local, "fedcba9876543210", "installation", {
+			action: "deleted",
+		});
 		assert.equal(
-			sqlite.query(
-				"SELECT status FROM installation_state",
-			).get()?.status,
+			sqlite.query("SELECT status FROM installation_state").get()?.status,
 			"deleted",
 		);
 		assert.deepEqual(await archiveInstallationPage(local, identity), {
 			pending: false,
 		});
 		assert.equal(
-			sqlite.query(
-				"SELECT deleted FROM github_entity_projection_outbox",
-			).get()?.deleted,
+			sqlite.query("SELECT deleted FROM github_entity_projection_outbox").get()
+				?.deleted,
 			1,
 		);
 		assert.equal(
-			sqlite.query(
-				"SELECT active FROM github_records WHERE resource_id='U_1'",
-			).get()?.active,
+			sqlite
+				.query("SELECT active FROM github_records WHERE resource_id='U_1'")
+				.get()?.active,
 			0,
 		);
 	} finally {
@@ -196,7 +203,7 @@ Deno.test("GitHub installation deletion archives source observations in bounded 
 	}
 });
 
-Deno.test("removing repository access tombstones authors no longer observable elsewhere", async () => {
+test("removing repository access tombstones authors no longer observable elsewhere", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -227,22 +234,26 @@ Deno.test("removing repository access tombstones authors no longer observable el
 		};
 		await repositoryPage(local, {} as GitHubEnv, identity, "", cursor);
 		assert.equal(
-			sqlite.query(
-				"SELECT active FROM github_records WHERE resource_type='user' AND resource_id='U_1'",
-			).get()?.active,
+			sqlite
+				.query(
+					"SELECT active FROM github_records WHERE resource_type='user' AND resource_id='U_1'",
+				)
+				.get()?.active,
 			0,
 		);
 		assert.equal(
-			sqlite.query(
-				"SELECT deleted FROM github_entity_projection_outbox WHERE resource_type='user'",
-			).get()?.deleted,
+			sqlite
+				.query(
+					"SELECT deleted FROM github_entity_projection_outbox WHERE resource_type='user'",
+				)
+				.get()?.deleted,
 			1,
 		);
 		await repositoryPage(local, {} as GitHubEnv, identity, "", cursor);
 		assert.equal(
-			sqlite.query(
-				"SELECT count(*) AS count FROM github_record_repositories",
-			).get()?.count,
+			sqlite
+				.query("SELECT count(*) AS count FROM github_record_repositories")
+				.get()?.count,
 			0,
 		);
 		assert.equal(
@@ -255,7 +266,7 @@ Deno.test("removing repository access tombstones authors no longer observable el
 	}
 });
 
-Deno.test("GitHub projection outbox retries idempotently after a lost acknowledgement", async () => {
+test("GitHub projection outbox retries idempotently after a lost acknowledgement", async () => {
 	const { db, sqlite } = await testDatabase(
 		"../../integrations/github/account-migrations",
 	);
@@ -268,46 +279,46 @@ Deno.test("GitHub projection outbox retries idempotently after a lost acknowledg
 			full_name: "octo-org/project",
 			html_url: "https://github.com/octo-org/project",
 		});
-		await db.prepare(
-			`INSERT INTO github_entity_projection_outbox
+		await db
+			.prepare(
+				`INSERT INTO github_entity_projection_outbox
 		   (projection_id,resource_type,resource_id,source_revision,tag_id,label,aliases,"values",deleted,created_at)
 		   VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		).bind(
-			projection.projectionId,
-			projection.resourceType,
-			projection.resourceId,
-			projection.sourceRevision,
-			projection.tagId,
-			projection.label,
-			JSON.stringify(projection.aliases),
-			JSON.stringify(projection.values),
-			0,
-			Date.now(),
-		).run();
+			)
+			.bind(
+				projection.projectionId,
+				projection.resourceType,
+				projection.resourceId,
+				projection.sourceRevision,
+				projection.tagId,
+				projection.label,
+				JSON.stringify(projection.aliases),
+				JSON.stringify(projection.values),
+				0,
+				Date.now(),
+			)
+			.run();
 		const received: ProjectionBatch[] = [];
 		let fail = true;
 		const binding: EntitiesAdminBinding = {
 			admin: () =>
-				Promise.resolve(
-					{
-						upsertProjectionBatch: (batch: ProjectionBatch) => {
-							received.push(batch);
-							return fail
-								? Promise.reject(new Error("ack lost"))
-								: Promise.resolve({ changed: 0 });
-						},
-						[Symbol.dispose]() {},
-					} as unknown as EntitiesApi & Disposable,
-				),
+				Promise.resolve({
+					upsertProjectionBatch: (batch: ProjectionBatch) => {
+						received.push(batch);
+						return fail
+							? Promise.reject(new Error("ack lost"))
+							: Promise.resolve({ changed: 0 });
+					},
+					[Symbol.dispose]() {},
+				} as unknown as EntitiesApi & Disposable),
 		};
 		await assert.rejects(
 			drainGitHubProjectionOutbox(local, binding, identity, 1),
 			/will retry/,
 		);
 		assert.equal(
-			sqlite.query(
-				"SELECT attempts FROM github_entity_projection_outbox",
-			).get()?.attempts,
+			sqlite.query("SELECT attempts FROM github_entity_projection_outbox").get()
+				?.attempts,
 			1,
 		);
 		fail = false;
@@ -322,7 +333,7 @@ Deno.test("GitHub projection outbox retries idempotently after a lost acknowledg
 	}
 });
 
-Deno.test("GitHub App permissions stay read-only and pagination and backoff are bounded", async () => {
+test("GitHub App permissions stay read-only and pagination and backoff are bounded", async () => {
 	assert.doesNotThrow(() =>
 		assertReadOnlyPermissions({
 			metadata: "read",
@@ -330,15 +341,18 @@ Deno.test("GitHub App permissions stay read-only and pagination and backoff are 
 			pull_requests: "read",
 			discussions: "read",
 			contents: "none",
-		})
+		}),
 	);
-	assert.throws(() =>
-		assertReadOnlyPermissions({
-			metadata: "read",
-			issues: "write",
-			pull_requests: "read",
-			discussions: "read",
-		}), /read-only/);
+	assert.throws(
+		() =>
+			assertReadOnlyPermissions({
+				metadata: "read",
+				issues: "write",
+				pull_requests: "read",
+				discussions: "read",
+			}),
+		/read-only/,
+	);
 	assert.equal(
 		githubHasNextPage(
 			new Response(null, {
@@ -370,37 +384,52 @@ Deno.test("GitHub App permissions stay read-only and pagination and backoff are 
 	}
 });
 
-Deno.test("GitHub App observations map stably into every locked integration tag", async () => {
+test("GitHub App observations map stably into every locked integration tag", async () => {
 	const fixtures = [
 		["user", { id: 1, login: "octocat", avatar_url: "https://images.test/u" }],
-		["organization", {
-			id: 2,
-			login: "octo-org",
-			url: "https://github.com/octo-org",
-		}],
-		["repository", {
-			id: 3,
-			full_name: "octo-org/repo",
-			html_url: "https://github.com/octo-org/repo",
-		}],
-		["issue", {
-			id: 4,
-			title: "Issue",
-			state: "OPEN",
-			url: "https://github.com/i/4",
-		}],
-		["pullRequest", {
-			id: 5,
-			title: "PR",
-			state: "MERGED",
-			url: "https://github.com/p/5",
-		}],
-		["discussion", {
-			id: 6,
-			title: "Talk",
-			createdAt: "2026-09-10T12:00:00Z",
-			url: "https://github.com/d/6",
-		}],
+		[
+			"organization",
+			{
+				id: 2,
+				login: "octo-org",
+				url: "https://github.com/octo-org",
+			},
+		],
+		[
+			"repository",
+			{
+				id: 3,
+				full_name: "octo-org/repo",
+				html_url: "https://github.com/octo-org/repo",
+			},
+		],
+		[
+			"issue",
+			{
+				id: 4,
+				title: "Issue",
+				state: "OPEN",
+				url: "https://github.com/i/4",
+			},
+		],
+		[
+			"pullRequest",
+			{
+				id: 5,
+				title: "PR",
+				state: "MERGED",
+				url: "https://github.com/p/5",
+			},
+		],
+		[
+			"discussion",
+			{
+				id: 6,
+				title: "Talk",
+				createdAt: "2026-09-10T12:00:00Z",
+				url: "https://github.com/d/6",
+			},
+		],
 	] as const;
 	for (const [kind, data] of fixtures) {
 		const first = await githubProjection("42", kind, data);
@@ -411,7 +440,7 @@ Deno.test("GitHub App observations map stably into every locked integration tag"
 	}
 });
 
-Deno.test("GitHub App requests reject redirects without forwarding credentials", async () => {
+test("GitHub App requests reject redirects without forwarding credentials", async () => {
 	const originalFetch = globalThis.fetch;
 	let calls = 0;
 	globalThis.fetch = (_input, init) => {

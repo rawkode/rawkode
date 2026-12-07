@@ -1,21 +1,25 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { readdir, stat } from "node:fs/promises";
 
 /** Run the actual migrations in SQLite; Worker bindings are checked separately. */
 export const testDatabase = async (migration: string) => {
 	const database = new DatabaseSync(":memory:");
 	database.exec("PRAGMA foreign_keys = ON");
 	const source = new URL(migration, import.meta.url);
-	const files = (await Deno.stat(source)).isDirectory
-		? (await Array.fromAsync(Deno.readDir(source)))
-			.filter((entry) => entry.isDirectory && /^\d{14}_/.test(entry.name))
-			.map((entry) =>
-				new URL(`${source.href.replace(/\/$/, "")}/${entry.name}/migration.sql`)
-			)
-			.sort((left, right) => left.href.localeCompare(right.href))
+	const files = (await stat(source)).isDirectory()
+		? (await readdir(source, { withFileTypes: true }))
+				.filter((entry) => entry.isDirectory() && /^\d{14}_/.test(entry.name))
+				.map(
+					(entry) =>
+						new URL(
+							`${source.href.replace(/\/$/, "")}/${entry.name}/migration.sql`,
+						),
+				)
+				.sort((left, right) => left.href.localeCompare(right.href))
 		: [source];
 	try {
 		if (files.length === 0) throw new Error("No Drizzle migrations found");
-		for (const file of files) database.exec(await Deno.readTextFile(file));
+		for (const file of files) database.exec(await Bun.file(file).text());
 	} catch (error) {
 		database.close();
 		throw error;
@@ -35,7 +39,7 @@ export const testDatabase = async (migration: string) => {
 		bind: (...params: SQLInputValue[]) => statement(sql, params),
 		first: (column?: string) => {
 			const row = database.prepare(sql).get(...values) ?? null;
-			return Promise.resolve(column ? row?.[column] ?? null : row);
+			return Promise.resolve(column ? (row?.[column] ?? null) : row);
 		},
 		all: () =>
 			Promise.resolve({

@@ -55,10 +55,7 @@ export const documentsGraphql: IntegrationSchema = {
 			using documents = await context.env.DOCUMENTS_ADMIN.admin(
 				context.identity.ownerId,
 			);
-			return await documents.backlinks(
-				entityIds,
-				Number(args.limit ?? 50),
-			);
+			return await documents.backlinks(entityIds, Number(args.limit ?? 50));
 		},
 	},
 };

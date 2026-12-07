@@ -22,7 +22,8 @@ const pageNumber = (value = 1): number => {
 
 const repositoryPath = (query: RepositoryQuery): string => {
 	if (
-		!query || typeof query !== "object" ||
+		!query ||
+		typeof query !== "object" ||
 		typeof query.owner !== "string" ||
 		!/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$/.test(query.owner) ||
 		typeof query.repository !== "string" ||
@@ -31,9 +32,9 @@ const repositoryPath = (query: RepositoryQuery): string => {
 	) {
 		throw new Error("Select a valid GitHub repository.");
 	}
-	return `/repos/${encodeURIComponent(query.owner)}/${
-		encodeURIComponent(query.repository)
-	}`;
+	return `/repos/${encodeURIComponent(query.owner)}/${encodeURIComponent(
+		query.repository,
+	)}`;
 };
 
 const record = (value: unknown): value is GitHubRecord =>
@@ -50,9 +51,11 @@ export const createGitHubApi = (
 
 	const listConnections = async () => {
 		using oauth = await connectOAuth(env.OAUTH, env.OAUTH_SERVICE_CREDENTIAL);
-		return (await oauth.listConnections()).filter((connection) =>
-			connection.ownerId === ownerId && connection.providerId === "github" &&
-			connection.status === "connected"
+		return (await oauth.listConnections()).filter(
+			(connection) =>
+				connection.ownerId === ownerId &&
+				connection.providerId === "github" &&
+				connection.status === "connected",
 		);
 	};
 
@@ -64,8 +67,8 @@ export const createGitHubApi = (
 	) => {
 		if (
 			typeof connectionId !== "string" ||
-			!(await listConnections()).some((connection) =>
-				connection.id === connectionId
+			!(await listConnections()).some(
+				(connection) => connection.id === connectionId,
 			)
 		) {
 			throw new Error("This GitHub connection is not authorized.");
@@ -77,7 +80,7 @@ export const createGitHubApi = (
 		);
 		const url = new URL(path, apiOrigin);
 		Object.entries(params).forEach(([key, value]) =>
-			url.searchParams.set(key, value)
+			url.searchParams.set(key, value),
 		);
 		const response = await fetch(url, {
 			headers: {
@@ -169,8 +172,8 @@ export const createGitHubApi = (
 			const page = await repositoryItems(connectionId, query, "issues");
 			return {
 				...page,
-				items: page.items.filter((item) =>
-					!Object.hasOwn(item, "pull_request")
+				items: page.items.filter(
+					(item) => !Object.hasOwn(item, "pull_request"),
 				),
 			};
 		},
@@ -179,7 +182,8 @@ export const createGitHubApi = (
 		listActivity: async (connectionId, page = 1) => {
 			const profile = await request(connectionId, "/user");
 			if (
-				!record(profile.body) || typeof profile.body.login !== "string" ||
+				!record(profile.body) ||
+				typeof profile.body.login !== "string" ||
 				!/^[a-zA-Z0-9-]{1,39}$/.test(profile.body.login)
 			) {
 				throw new Error("GitHub returned an invalid profile.");
@@ -191,8 +195,9 @@ export const createGitHubApi = (
 			);
 			let enrich = activityEnrichers.get(connectionId);
 			if (!enrich) {
-				enrich = createActivityEnricher(async (path, signal) =>
-					(await request(connectionId, path, {}, signal)).body
+				enrich = createActivityEnricher(
+					async (path, signal) =>
+						(await request(connectionId, path, {}, signal)).body,
 				);
 				activityEnrichers.set(connectionId, enrich);
 			}

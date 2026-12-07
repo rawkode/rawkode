@@ -13,10 +13,7 @@ const rejects = async (action, message) => {
 export default {
 	fetch: async (request, env) => {
 		const path = new URL(request.url).pathname;
-		if (
-			request.method === "POST" &&
-			path === "/migrations/oauth"
-		) {
+		if (request.method === "POST" && path === "/migrations/oauth") {
 			try {
 				const db = env.OAUTH_DB;
 				const { sql, params, statements } = await request.json();
@@ -24,16 +21,19 @@ export default {
 					await db.batch(statements.map((statement) => db.prepare(statement)));
 					return Response.json(null);
 				}
-				const result = await db.prepare(sql).bind(...params).all();
+				const result = await db
+					.prepare(sql)
+					.bind(...params)
+					.all();
 				return Response.json(result.results);
 			} catch (error) {
 				return Response.json({ error: String(error) }, { status: 500 });
 			}
 		}
 		try {
-			for (
-				const [name, value] of Object.entries(JSON.parse(env.SECRET_FIXTURES))
-			) {
+			for (const [name, value] of Object.entries(
+				JSON.parse(env.SECRET_FIXTURES),
+			)) {
 				await env.SECRET_STORE.put(name, value);
 			}
 			const scope = "https://www.googleapis.com/auth/calendar.readonly";
@@ -51,7 +51,9 @@ export default {
 			]);
 			await env.OAUTH_DB.prepare(
 				"UPDATE oauth_connections SET access_token = ?, expires_at = ? WHERE id = 'account'",
-			).bind(env.TOKEN_FIXTURE, Date.now() + 3600000).run();
+			)
+				.bind(env.TOKEN_FIXTURE, Date.now() + 3600000)
+				.run();
 			await rejects(
 				() => env.OAUTH.authorize("invalid"),
 				"Invalid service credential was accepted",
@@ -63,8 +65,8 @@ export default {
 			);
 			using owner = await env.OAUTH_ADMIN.admin("access:alice");
 			using other = await env.OAUTH_ADMIN.admin("access:bob");
-			const managed = (await owner.listApps()).find((app) =>
-				app.id === "google"
+			const managed = (await owner.listApps()).find(
+				(app) => app.id === "google",
 			);
 			assert(
 				managed?.clientId === "managed-google-client",
@@ -96,7 +98,9 @@ export default {
 			const app = await owner.createApp(appInput);
 			const encrypted = await env.OAUTH_DB.prepare(
 				"SELECT client_secret FROM oauth_apps WHERE id = ?",
-			).bind(app.id).first();
+			)
+				.bind(app.id)
+				.first();
 			assert(
 				encrypted.client_secret.startsWith("v1.primary."),
 				"OAuth did not encrypt through Secrets Store keyring",
@@ -131,10 +135,13 @@ export default {
 			await google.syncGoogle("account");
 			for (let attempt = 0; attempt < 30; attempt++) {
 				if (
-					(await google.listRecords("account", "events:primary").catch(() => ({
-						records: [],
-					}))).records.length
-				) break;
+					(
+						await google.listRecords("account", "events:primary").catch(() => ({
+							records: [],
+						}))
+					).records.length
+				)
+					break;
 				await new Promise((resolve) => setTimeout(resolve, 500));
 			}
 			const contacts = await google.listRecords("account", "contacts");
@@ -245,7 +252,9 @@ export default {
 			await owner.grantService("account", "integrations-google");
 			await env.OAUTH_DB.prepare(
 				"UPDATE oauth_connections SET scopes = ? WHERE id = 'account'",
-			).bind(JSON.stringify(grantedScopes)).run();
+			)
+				.bind(JSON.stringify(grantedScopes))
+				.run();
 			const control = async (name) => {
 				const response = await fetch(`${env.PROVIDER_ORIGIN}/control/${name}`, {
 					headers: { Authorization: "Bearer enchiridion-smoke-google-token" },
@@ -302,11 +311,14 @@ export default {
 				],
 			});
 		} catch (error) {
-			return Response.json({
-				ok: false,
-				error: String(error),
-				stack: error.stack,
-			}, { status: 500 });
+			return Response.json(
+				{
+					ok: false,
+					error: String(error),
+					stack: error.stack,
+				},
+				{ status: 500 },
+			);
 		}
 	},
 };

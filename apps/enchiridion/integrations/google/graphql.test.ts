@@ -1,8 +1,9 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import type { ApiContext } from "../../api/src/context.ts";
 import { googleGraphql, todayTaggedPeople } from "./graphql.ts";
 
-Deno.test("tagged people resolves canonical references through active Google sources", async () => {
+test("tagged people resolves canonical references through active Google sources", async () => {
 	const disposed: string[] = [];
 	const context = {
 		identity: { ownerId: "owner-a" },
@@ -14,18 +15,20 @@ Deno.test("tagged people resolves canonical references through active Google sou
 							Promise.resolve({
 								note: {
 									type: "doc",
-									content: [{
-										type: "entity",
-										attrs: {
-											entity: {
-												version: 1,
-												entityId: "00000000-0000-4000-8000-000000000001",
-												displayText: "Ada",
-												fallbackLabel: "Ada Lovelace",
-												presentation: "mention",
+									content: [
+										{
+											type: "entity",
+											attrs: {
+												entity: {
+													version: 1,
+													entityId: "00000000-0000-4000-8000-000000000001",
+													displayText: "Ada",
+													fallbackLabel: "Ada Lovelace",
+													presentation: "mention",
+												},
 											},
 										},
-									}],
+									],
 								},
 							}),
 						[Symbol.dispose]: () => disposed.push("documents"),
@@ -57,15 +60,17 @@ Deno.test("tagged people resolves canonical references through active Google sou
 		consume: () => undefined,
 	} as unknown as ApiContext;
 
-	assert.deepEqual(await todayTaggedPeople(context, "2026-09-10"), [{
-		connectionId: "connection-a",
-		id: "people/ada",
-		label: "Ada",
-	}]);
+	assert.deepEqual(await todayTaggedPeople(context, "2026-09-10"), [
+		{
+			connectionId: "connection-a",
+			id: "people/ada",
+			label: "Ada",
+		},
+	]);
 	assert.deepEqual(disposed, ["entities", "documents"]);
 });
 
-Deno.test("Today GraphQL carries calendar colors without inventing a missing color", async () => {
+test("Today GraphQL carries calendar colors without inventing a missing color", async () => {
 	const api = {
 		listConnections: () => Promise.resolve([{ id: "calendar-account" }]),
 		upcoming: () =>
@@ -102,11 +107,11 @@ Deno.test("Today GraphQL carries calendar colors without inventing a missing col
 		cache: new Map(),
 		consume: () => {},
 	} as unknown as ApiContext;
-	const result = await googleGraphql.fields["Today.googleEvents"](
+	const result = (await googleGraphql.fields["Today.googleEvents"](
 		{ date: "2026-09-12" },
 		{},
 		context,
-	) as { id: string; calendarColor: string | null }[];
+	)) as { id: string; calendarColor: string | null }[];
 	assert.deepEqual(
 		result.map(({ id, calendarColor }) => ({ id, calendarColor })),
 		[

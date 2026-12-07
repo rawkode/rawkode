@@ -11,8 +11,10 @@ import {
 } from "./gmail.ts";
 
 const validateCollection = (collection: string, after: string) => {
-	const supported = typeof collection === "string" &&
-		(collection === "contacts" || collection === "calendars" ||
+	const supported =
+		typeof collection === "string" &&
+		(collection === "contacts" ||
+			collection === "calendars" ||
 			(collection.startsWith("events:") && collection.length > 7));
 	const validCursor = typeof after === "string" && after.length <= 2048;
 	if (!supported || collection.length > 2100 || !validCursor) {
@@ -23,8 +25,11 @@ const validateCollection = (collection: string, after: string) => {
 const validateEventWindow = (from: string, to: string) => {
 	const start = typeof from === "string" ? Date.parse(from) : NaN;
 	const end = typeof to === "string" ? Date.parse(to) : NaN;
-	const valid = Number.isFinite(start) && Number.isFinite(end) &&
-		end > start && end - start <= 3 * 86400000;
+	const valid =
+		Number.isFinite(start) &&
+		Number.isFinite(end) &&
+		end > start &&
+		end - start <= 3 * 86400000;
 	if (!valid) throw new CalendarError("Invalid event window");
 };
 
@@ -48,9 +53,9 @@ const dateInZone = (value: number, timeZone?: string) => {
 			year: "numeric",
 		}).formatToParts(new Date(value));
 		const fields = Object.fromEntries(
-			parts.filter(({ type }) => type !== "literal").map((
-				{ type, value },
-			) => [type, value]),
+			parts
+				.filter(({ type }) => type !== "literal")
+				.map(({ type, value }) => [type, value]),
 		);
 		return `${fields.year}-${fields.month}-${fields.day}`;
 	} catch {
@@ -67,12 +72,15 @@ const eventOverlaps = (
 	const startDate = event.start?.date;
 	const endDate = event.end?.date;
 	if (typeof startDate === "string" && typeof endDate === "string") {
-		return startDate <= dateInZone(to - 1, calendar.timeZone) &&
-			endDate > dateInZone(from, calendar.timeZone);
+		return (
+			startDate <= dateInZone(to - 1, calendar.timeZone) &&
+			endDate > dateInZone(from, calendar.timeZone)
+		);
 	}
 	const { start, end } = eventTimes(event);
-	return Number.isFinite(start) && Number.isFinite(end) && start < to &&
-		end > from;
+	return (
+		Number.isFinite(start) && Number.isFinite(end) && start < to && end > from
+	);
 };
 
 export const createAccountApi = (env: AccountEnv, owner: string) => {
@@ -90,9 +98,11 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 	const listConnections = () => {
 		return run(async () => {
 			using oauth = await connectOAuth(env.OAUTH, env.OAUTH_SERVICE_CREDENTIAL);
-			return (await oauth.listConnections()).filter((row) =>
-				row.ownerId === owner && row.providerId === "google" &&
-				row.status === "connected"
+			return (await oauth.listConnections()).filter(
+				(row) =>
+					row.ownerId === owner &&
+					row.providerId === "google" &&
+					row.status === "connected",
 			);
 		});
 	};
@@ -132,20 +142,23 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 				!connection.scopes.includes(
 					collection === "contacts" ? scopes.contacts : scopes.calendars,
 				)
-			) throw new CalendarError("Missing Google permissions");
+			)
+				throw new CalendarError("Missing Google permissions");
 			if (collection.startsWith("events:")) {
 				const calendar = await env.DB.prepare(
 					"SELECT 1 FROM google_records WHERE connection_id = ? AND collection = 'calendars' AND resource_id = ? AND deleted = 0 AND json_extract(data, '$.accessRole') IN ('reader','writer','owner')",
-				).bind(connectionId, collection.slice(7)).first();
+				)
+					.bind(connectionId, collection.slice(7))
+					.first();
 				if (!calendar) {
 					throw new CalendarError("Calendar is no longer accessible");
 				}
 			}
 			const { results } = await env.DB.prepare(
 				"SELECT resource_id, data FROM google_records WHERE connection_id = ? AND collection = ? AND deleted = 0 AND resource_id > ? ORDER BY resource_id LIMIT 101",
-			).bind(connectionId, collection, after).all<
-				{ resource_id: string; data: string }
-			>();
+			)
+				.bind(connectionId, collection, after)
+				.all<{ resource_id: string; data: string }>();
 			return {
 				records: results.slice(0, 100).map((r) => ({
 					id: r.resource_id,
@@ -178,21 +191,27 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 			const [calendars, records, syncs] = await Promise.all([
 				env.DB.prepare(
 					"SELECT resource_id, data FROM google_records WHERE connection_id = ? AND collection = 'calendars' AND deleted = 0",
-				).bind(connectionId).all<{ resource_id: string; data: string }>(),
+				)
+					.bind(connectionId)
+					.all<{ resource_id: string; data: string }>(),
 				env.DB.prepare(
 					"SELECT collection, resource_id, data FROM google_records WHERE connection_id = ? AND collection LIKE 'instances:%' AND deleted = 0",
-				).bind(connectionId).all<{
-					collection: string;
-					resource_id: string;
-					data: string;
-				}>(),
+				)
+					.bind(connectionId)
+					.all<{
+						collection: string;
+						resource_id: string;
+						data: string;
+					}>(),
 				env.DB.prepare(
 					"SELECT collection, synced_at, page_token FROM google_syncs WHERE connection_id = ?",
-				).bind(connectionId).all<{
-					collection: string;
-					synced_at: number | null;
-					page_token: string | null;
-				}>(),
+				)
+					.bind(connectionId)
+					.all<{
+						collection: string;
+						synced_at: number | null;
+						page_token: string | null;
+					}>(),
 			]);
 			const calendarsById = new Map<string, CalendarMetadata>(
 				calendars.results.flatMap(
@@ -204,29 +223,29 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 							backgroundColor?: unknown;
 						};
 						const accessRole = parsed.accessRole;
-						if (
-							![
-								"reader",
-								"writer",
-								"owner",
-							].includes(String(accessRole))
-						) return [];
-						return [[
-							resource_id,
-							{
-								color: typeof parsed.backgroundColor === "string" &&
+						if (!["reader", "writer", "owner"].includes(String(accessRole)))
+							return [];
+						return [
+							[
+								resource_id,
+								{
+									color:
+										typeof parsed.backgroundColor === "string" &&
 										parsed.backgroundColor.length === 7 &&
 										/^#[0-9a-f]{6}$/i.test(parsed.backgroundColor)
-									? parsed.backgroundColor
-									: undefined,
-								name: typeof parsed.summary === "string" && parsed.summary
-									? parsed.summary
-									: resource_id,
-								timeZone: typeof parsed.timeZone === "string"
-									? parsed.timeZone
-									: undefined,
-							},
-						]];
+											? parsed.backgroundColor
+											: undefined,
+									name:
+										typeof parsed.summary === "string" && parsed.summary
+											? parsed.summary
+											: resource_id,
+									timeZone:
+										typeof parsed.timeZone === "string"
+											? parsed.timeZone
+											: undefined,
+								},
+							],
+						];
 					},
 				),
 			);
@@ -243,9 +262,11 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 						...times,
 					};
 				})
-				.filter(({ calendar, value }) =>
-					Boolean(calendar) && value.status !== "cancelled" &&
-					eventOverlaps(value, calendar!, fromTime, toTime)
+				.filter(
+					({ calendar, value }) =>
+						Boolean(calendar) &&
+						value.status !== "cancelled" &&
+						eventOverlaps(value, calendar!, fromTime, toTime),
 				)
 				.sort((left, right) => left.start - right.start)
 				.map(({ calendarId, calendar, value, id }) => ({
@@ -262,10 +283,12 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 				const sync = syncByCollection.get(collection);
 				return Boolean(sync?.synced_at) && !sync?.page_token;
 			};
-			const partial = !isComplete("calendars") ||
-				[...calendarsById.keys()].some((calendarId) =>
-					!isComplete(`events:${calendarId}`) ||
-					!isComplete(`instances:${calendarId}`)
+			const partial =
+				!isComplete("calendars") ||
+				[...calendarsById.keys()].some(
+					(calendarId) =>
+						!isComplete(`events:${calendarId}`) ||
+						!isComplete(`instances:${calendarId}`),
 				);
 			return { events, partial };
 		});
@@ -292,9 +315,13 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 			}
 			return await env.DB.prepare(
 				"SELECT expiration, history_id, notified_at FROM gmail_watches WHERE connection_id = ?",
-			).bind(connectionId).first<
-				{ expiration: number; history_id: string; notified_at: number | null }
-			>();
+			)
+				.bind(connectionId)
+				.first<{
+					expiration: number;
+					history_id: string;
+					notified_at: number | null;
+				}>();
 		});
 	};
 	const listEvents = (connectionId: string) => {
@@ -306,10 +333,13 @@ export const createAccountApi = (env: AccountEnv, owner: string) => {
 			const { results } = await env.DB.prepare(
 				"SELECT data FROM calendar_events WHERE connection_id = ? ORDER BY COALESCE(json_extract(data, '$.start.dateTime'), json_extract(data, '$.start.date')), event_id LIMIT 500",
 			)
-				.bind(connectionId).all<{ data: string }>();
+				.bind(connectionId)
+				.all<{ data: string }>();
 			const cursor = await env.DB.prepare(
 				"SELECT synced_at FROM calendar_syncs WHERE connection_id = ? AND owner_id = ?",
-			).bind(connectionId, owner).first<{ synced_at: number | null }>();
+			)
+				.bind(connectionId, owner)
+				.first<{ synced_at: number | null }>();
 			return {
 				events: results.map((row) => JSON.parse(row.data) as CalendarEvent),
 				syncedAt: cursor?.synced_at ?? null,

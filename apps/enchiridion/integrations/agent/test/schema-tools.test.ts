@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { createVoiceTaskTools } from "../src/task-tools.ts";
 import type { VoiceTaskBinding } from "../src/task-tools.ts";
@@ -26,12 +27,14 @@ const make = (fail: boolean | string = false) => {
 					revision: 7,
 					archived: false,
 				},
-				fields: [{
-					...field,
-					originTagId: field.tagId,
-					inherited: false,
-					privateMetadata: "hidden",
-				}],
+				fields: [
+					{
+						...field,
+						originTagId: field.tagId,
+						inherited: false,
+						privateMetadata: "hidden",
+					},
+				],
 			}),
 		defineField: (input: unknown, provenance: unknown) => {
 			writes.push({ input, provenance });
@@ -61,7 +64,7 @@ const make = (fail: boolean | string = false) => {
 	});
 	return { tools, writes };
 };
-Deno.test("voice reads revision and field metadata without leaking unknown properties", async () => {
+test("voice reads revision and field metadata without leaking unknown properties", async () => {
 	const { tools } = make();
 	const response = await tools.supertagFields.execute!(
 		{ tagId: "tag:test" },
@@ -73,7 +76,7 @@ Deno.test("voice reads revision and field metadata without leaking unknown prope
 	);
 	assert.ok(!JSON.stringify(response).includes("hidden"));
 });
-Deno.test("voice schema writes preserve revision and verified provenance", async () => {
+test("voice schema writes preserve revision and verified provenance", async () => {
 	const { tools, writes } = make();
 	const create = {
 		tagId: "tag:test",
@@ -86,13 +89,16 @@ Deno.test("voice schema writes preserve revision and verified provenance", async
 	};
 	const response = await tools.supertagFieldCreate.execute!(create, context);
 	assert.ok(!JSON.stringify(response).includes("hidden"));
-	await tools.supertagFieldUpdate.execute!({
-		id: field.id,
-		tagId: field.tagId,
-		expectedTagRevision: 8,
-		label: "Progress",
-		defaultValue: null,
-	}, context);
+	await tools.supertagFieldUpdate.execute!(
+		{
+			id: field.id,
+			tagId: field.tagId,
+			expectedTagRevision: 8,
+			label: "Progress",
+			defaultValue: null,
+		},
+		context,
+	);
 	assert.equal(writes.length, 2);
 	assert.equal(
 		(writes[0] as { provenance: { actor: string } }).provenance.actor,
@@ -100,16 +106,19 @@ Deno.test("voice schema writes preserve revision and verified provenance", async
 	);
 	assert.deepEqual((writes[0] as { input: unknown }).input, create);
 });
-Deno.test("uncertain schema write blocks later writes through the shared tool boundary", async () => {
+test("uncertain schema write blocks later writes through the shared tool boundary", async () => {
 	const { tools, writes } = make(true);
-	const response = await tools.supertagFieldCreate.execute!({
-		tagId: field.tagId,
-		expectedTagRevision: 7,
-		key: "stage",
-		label: "Stage",
-		type: "text",
-		cardinality: "single",
-	}, context);
+	const response = await tools.supertagFieldCreate.execute!(
+		{
+			tagId: field.tagId,
+			expectedTagRevision: 7,
+			key: "stage",
+			label: "Stage",
+			type: "text",
+			cardinality: "single",
+		},
+		context,
+	);
 	assert.equal((response as { outcome: string }).outcome, "unknown");
 	await assert.rejects(
 		() =>
@@ -122,23 +131,26 @@ Deno.test("uncertain schema write blocks later writes through the shared tool bo
 	assert.equal(writes.length, 1);
 });
 
-Deno.test("schema revision conflicts are explicit, never successful mutations", async () => {
+test("schema revision conflicts are explicit, never successful mutations", async () => {
 	const { tools } = make("Tag revision conflict");
-	const result = await tools.supertagFieldCreate.execute!({
-		tagId: field.tagId,
-		expectedTagRevision: 7,
-		key: "stage",
-		label: "Stage",
-		type: "text",
-		cardinality: "single",
-	}, context);
+	const result = await tools.supertagFieldCreate.execute!(
+		{
+			tagId: field.tagId,
+			expectedTagRevision: 7,
+			key: "stage",
+			label: "Stage",
+			type: "text",
+			cardinality: "single",
+		},
+		context,
+	);
 	assert.equal(
 		(result as { result: { outcome: string } }).result.outcome,
 		"conflict",
 	);
 });
 
-Deno.test("voice creates delegated web-link Supertag with owner provenance and strips private fields", async () => {
+test("voice creates delegated web-link Supertag with owner provenance and strips private fields", async () => {
 	const writes: { input: unknown; provenance: unknown }[] = [];
 	const api = {
 		[Symbol.dispose]() {},
@@ -170,10 +182,13 @@ Deno.test("voice creates delegated web-link Supertag with owner provenance and s
 			},
 		} as unknown as VoiceTaskBinding,
 	});
-	const result = await tools.supertagCreate.execute!({
-		name: "Web links",
-		parentId: "base:document",
-	}, context);
+	const result = await tools.supertagCreate.execute!(
+		{
+			name: "Web links",
+			parentId: "base:document",
+		},
+		context,
+	);
 	assert.equal(writes.length, 1);
 	assert.deepEqual(writes[0].input, {
 		name: "Web links",
@@ -188,20 +203,21 @@ Deno.test("voice creates delegated web-link Supertag with owner provenance and s
 		1,
 	);
 	assert.ok(!JSON.stringify(result).includes("hidden"));
-	await assert.rejects(() =>
-		tools.supertagCreate.execute!(
-			{
-				name: "Links",
-				parentId: "base:document",
-				owner: "access:bob",
-			} as never,
-			context,
-		) as Promise<unknown>
+	await assert.rejects(
+		() =>
+			tools.supertagCreate.execute!(
+				{
+					name: "Links",
+					parentId: "base:document",
+					owner: "access:bob",
+				} as never,
+				context,
+			) as Promise<unknown>,
 	);
 	assert.equal(writes.length, 1);
 });
 
-Deno.test("uncertain Supertag creation blocks another create and revoked sessions cannot create", async () => {
+test("uncertain Supertag creation blocks another create and revoked sessions cannot create", async () => {
 	let writes = 0;
 	const api = {
 		[Symbol.dispose]() {},

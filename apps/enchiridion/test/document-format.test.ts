@@ -1,6 +1,6 @@
+import { test } from "bun:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import test from "node:test";
 import { getSchema } from "@tiptap/core";
 import { documentExtensions } from "../website/src/editor/extensions.ts";
 import {
@@ -167,83 +167,79 @@ test("nested mixed lists, task state, multiple paragraphs and quotes retain stru
 });
 
 test("only supported parent-child combinations and heading levels are accepted", () => {
-	for (
-		const invalid of [
-			doc(text("Top-level inline")),
-			doc(paragraph([{ type: "blockquote", content: [paragraph()] }])),
-			doc({ type: "listItem", content: [paragraph()] }),
-			doc({ type: "bulletList", content: [] }),
-			doc({
-				type: "bulletList",
-				content: [
-					{
-						type: "listItem",
-						content: [{ type: "heading", attrs: { level: 1 } }],
-					},
-				],
-			}),
-			doc({
-				type: "taskList",
-				content: [{ type: "listItem", content: [paragraph()] }],
-			}),
-			doc({
-				type: "taskList",
-				content: [
-					{
-						type: "taskItem",
-						attrs: { checked: "yes" },
-						content: [paragraph()],
-					},
-				],
-			}),
-			doc({
-				type: "orderedList",
-				attrs: { start: 0 },
-				content: [{ type: "listItem", content: [paragraph()] }],
-			}),
-			doc({
-				type: "orderedList",
-				attrs: { type: "a" },
-				content: [{ type: "listItem", content: [paragraph()] }],
-			}),
-			doc({ type: "heading", attrs: { level: 4 } }),
-			doc({ type: "heading" }),
-			doc({ type: "codeBlock", content: [atom()] }),
-			doc({
-				type: "codeBlock",
-				content: [{ ...text("Marked"), marks: [{ type: "bold" }] }],
-			}),
-			doc({ type: "blockquote", content: [] }),
-			doc(),
-		]
-	) {
+	for (const invalid of [
+		doc(text("Top-level inline")),
+		doc(paragraph([{ type: "blockquote", content: [paragraph()] }])),
+		doc({ type: "listItem", content: [paragraph()] }),
+		doc({ type: "bulletList", content: [] }),
+		doc({
+			type: "bulletList",
+			content: [
+				{
+					type: "listItem",
+					content: [{ type: "heading", attrs: { level: 1 } }],
+				},
+			],
+		}),
+		doc({
+			type: "taskList",
+			content: [{ type: "listItem", content: [paragraph()] }],
+		}),
+		doc({
+			type: "taskList",
+			content: [
+				{
+					type: "taskItem",
+					attrs: { checked: "yes" },
+					content: [paragraph()],
+				},
+			],
+		}),
+		doc({
+			type: "orderedList",
+			attrs: { start: 0 },
+			content: [{ type: "listItem", content: [paragraph()] }],
+		}),
+		doc({
+			type: "orderedList",
+			attrs: { type: "a" },
+			content: [{ type: "listItem", content: [paragraph()] }],
+		}),
+		doc({ type: "heading", attrs: { level: 4 } }),
+		doc({ type: "heading" }),
+		doc({ type: "codeBlock", content: [atom()] }),
+		doc({
+			type: "codeBlock",
+			content: [{ ...text("Marked"), marks: [{ type: "bold" }] }],
+		}),
+		doc({ type: "blockquote", content: [] }),
+		doc(),
+	]) {
 		assert.throws(() => parseNote(invalid), NoteFormatError);
 	}
 });
 
 test("unknown nodes, fields and attributes reject instead of silently stripping", () => {
-	for (
-		const invalid of [
-			{ version: 2, segments: [] },
-			{ ...doc(paragraph()), version: 3 },
-			doc({ type: "horizontalRule" }),
-			doc({ ...paragraph(), attrs: { boundary: "\n" } }),
-			doc({ ...paragraph(), attrs: { textAlign: "start" } }),
-			doc(paragraph([{ ...text("Text"), unexpected: true }])),
-			doc(
-				paragraph([
-					{
-						...text("Text"),
-						marks: [{ type: "bold", attrs: { weight: 900 } }],
-					},
-				]),
-			),
-			doc(paragraph([{ ...text("Text"), marks: [{ type: "superscript" }] }])),
-			styled({ lineHeight: "1.5" }),
-			linked("https://example.com/", { onclick: "alert(1)" }),
-			doc(paragraph([atom({ ...component, extra: true } as typeof component)])),
-		]
-	) {
+	for (const invalid of [
+		{ version: 2, segments: [] },
+		{ ...doc(paragraph()), version: 3 },
+		doc({ type: "horizontalRule" }),
+		doc({ ...paragraph(), attrs: { boundary: "\n" } }),
+		doc({ ...paragraph(), attrs: { textAlign: "start" } }),
+		doc(paragraph([{ ...text("Text"), unexpected: true }])),
+		doc(
+			paragraph([
+				{
+					...text("Text"),
+					marks: [{ type: "bold", attrs: { weight: 900 } }],
+				},
+			]),
+		),
+		doc(paragraph([{ ...text("Text"), marks: [{ type: "superscript" }] }])),
+		styled({ lineHeight: "1.5" }),
+		linked("https://example.com/", { onclick: "alert(1)" }),
+		doc(paragraph([atom({ ...component, extra: true } as typeof component)])),
+	]) {
 		assert.throws(() => parseNote(invalid), NoteFormatError);
 	}
 });
@@ -259,13 +255,12 @@ test("entity mentions keep provider identity and reject unsupported payloads", (
 	const value = doc(paragraph([{ type: "entity", attrs: { entity } }]));
 	assert.deepEqual(parseEntity(entity), entity);
 	assert.deepEqual(parseNote(value), value);
-	for (
-		const invalid of [
-			{ ...entity, provider: "unknown" },
-			{ ...entity, id: "connection:\u0000people" },
-			{ ...entity, label: "" },
-		]
-	) assert.throws(() => parseEntity(invalid), NoteFormatError);
+	for (const invalid of [
+		{ ...entity, provider: "unknown" },
+		{ ...entity, id: "connection:\u0000people" },
+		{ ...entity, label: "" },
+	])
+		assert.throws(() => parseEntity(invalid), NoteFormatError);
 });
 
 test("canonical entity references roundtrip exact display intent", () => {
@@ -285,31 +280,28 @@ test("canonical entity references roundtrip exact display intent", () => {
 		attrs: { entity },
 	});
 	assert.deepEqual(parseNote(schema.nodeFromJSON(saved).toJSON()), saved);
-	for (
-		const invalid of [
-			{ ...entity, version: 2 },
-			{ ...entity, entityId: "not-a-uuid" },
-			{ ...entity, fallbackLabel: "" },
-			{ ...entity, displayText: "" },
-			{ ...entity, presentation: "embed" },
-			{ ...entity, provider: "google" },
-		]
-	) assert.throws(() => parseEntity(invalid), NoteFormatError);
+	for (const invalid of [
+		{ ...entity, version: 2 },
+		{ ...entity, entityId: "not-a-uuid" },
+		{ ...entity, fallbackLabel: "" },
+		{ ...entity, displayText: "" },
+		{ ...entity, presentation: "embed" },
+		{ ...entity, provider: "google" },
+	])
+		assert.throws(() => parseEntity(invalid), NoteFormatError);
 });
 
 test("all supported CSS colors and nullable visual defaults are accepted unchanged", () => {
-	for (
-		const color of [
-			"#123",
-			"#1234",
-			"#123ABC",
-			"#123abc80",
-			"rgb(0, 128, 255)",
-			"rgba(255, 0, 128, 0.25)",
-			"red",
-			"transparent",
-		]
-	) {
+	for (const color of [
+		"#123",
+		"#1234",
+		"#123ABC",
+		"#123abc80",
+		"rgb(0, 128, 255)",
+		"rgba(255, 0, 128, 0.25)",
+		"red",
+		"transparent",
+	]) {
 		const value = styled({
 			fontFamily: '"Helvetica Neue", sans-serif',
 			fontSize: "17.5px",
@@ -326,21 +318,19 @@ test("all supported CSS colors and nullable visual defaults are accepted unchang
 				color: null,
 				backgroundColor: null,
 			}),
-		)
+		),
 	);
-	for (
-		const attrs of [
-			{ fontSize: "0px" },
-			{ fontSize: "513px" },
-			{ fontSize: "20;display:none" },
-			{ fontSize: "2em" },
-			{ fontFamily: "serif; color: red" },
-			{ color: "url(javascript:alert(1))" },
-			{ color: "rgb(256, 0, 0)" },
-			{ color: "rgba(0, 0, 0, 1.1)" },
-			{ backgroundColor: "var(--external)" },
-		]
-	) {
+	for (const attrs of [
+		{ fontSize: "0px" },
+		{ fontSize: "513px" },
+		{ fontSize: "20;display:none" },
+		{ fontSize: "2em" },
+		{ fontFamily: "serif; color: red" },
+		{ color: "url(javascript:alert(1))" },
+		{ color: "rgb(256, 0, 0)" },
+		{ color: "rgba(0, 0, 0, 1.1)" },
+		{ backgroundColor: "var(--external)" },
+	]) {
 		assert.throws(() => parseNote(styled(attrs)), NoteFormatError);
 	}
 });
@@ -353,19 +343,17 @@ test("URLs reject unsafe schemes, credentials and controls while preserving sign
 		safeURL("mailto:hello@example.com", true),
 		"mailto:hello@example.com",
 	);
-	for (
-		const invalid of [
-			"javascript:alert(1)",
-			"data:text/html,test",
-			"file:///tmp/note",
-			"//example.com",
-			"https:/example.com",
-			"https://user:password@example.com/",
-			"https://example.com/\npath",
-			"https://example.com/a b",
-			"not a URL",
-		]
-	) {
+	for (const invalid of [
+		"javascript:alert(1)",
+		"data:text/html,test",
+		"file:///tmp/note",
+		"//example.com",
+		"https:/example.com",
+		"https://user:password@example.com/",
+		"https://example.com/\npath",
+		"https://example.com/a b",
+		"not a URL",
+	]) {
 		assert.throws(() => safeURL(invalid), NoteFormatError);
 		assert.throws(() => parseNote(linked(invalid)), NoteFormatError);
 	}
@@ -378,7 +366,7 @@ test("URLs reject unsafe schemes, credentials and controls while preserving sign
 				class: null,
 				title: null,
 			}),
-		)
+		),
 	);
 	assert.throws(
 		() => parseNote(linked(url, { target: "_top" })),
@@ -466,13 +454,11 @@ test("IDs are valid and unique across the document and within each drawing", () 
 			}),
 		/Duplicate drawing element ID/,
 	);
-	for (
-		const invalid of [
-			{ ...element, lineWidth: 0 },
-			{ ...element, points: [{ x: Infinity, y: 1 }] },
-			{ ...element, points: [{ x: 100_001, y: 0 }] },
-		]
-	) {
+	for (const invalid of [
+		{ ...element, lineWidth: 0 },
+		{ ...element, points: [{ x: Infinity, y: 1 }] },
+		{ ...element, points: [{ x: 100_001, y: 0 }] },
+	]) {
 		assert.throws(
 			() => parseComponent({ ...component, drawing: { elements: [invalid] } }),
 			NoteFormatError,

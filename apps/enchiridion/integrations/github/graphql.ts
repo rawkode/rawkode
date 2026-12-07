@@ -24,10 +24,8 @@ const read = async <T>(
 	return await action(api);
 };
 const connections = (context: ApiContext) =>
-	requestMemo(
-		context,
-		"github.connections",
-		() => read(context, (api) => api.listConnections()),
+	requestMemo(context, "github.connections", () =>
+		read(context, (api) => api.listConnections()),
 	);
 type ActivityRow = NonNullable<ReturnType<typeof normalizeGitHubActivity>> & {
 	connectionId: string;
@@ -50,36 +48,40 @@ const fetchActivityResult = async (
 	if (!accounts || !context.env.GITHUB_ADMIN) {
 		return { rows: [], partial: true };
 	}
-	const results = await Promise.all(accounts.map(async (account) => {
-		const rows: Record<string, unknown>[] = [];
-		let page: number | undefined = 1;
-		let partial = false;
-		try {
-			const session = context.env.GITHUB_ADMIN!.admin(context.identity.ownerId);
-			using api = await beforeDeadline(session, deadline);
-			if (!api) {
-				void session.then((late) => late[Symbol.dispose]()).catch(() => {});
-				return { rows, partial: true };
-			}
-			for (
-				let request = 0;
-				request < 5 && page && Date.now() < deadline;
-				request++
-			) {
-				context.consume();
-				const result: GitHubPage | undefined = await beforeDeadline(
-					api.listActivity(account.id, page),
-					deadline,
+	const results = await Promise.all(
+		accounts.map(async (account) => {
+			const rows: Record<string, unknown>[] = [];
+			let page: number | undefined = 1;
+			let partial = false;
+			try {
+				const session = context.env.GITHUB_ADMIN!.admin(
+					context.identity.ownerId,
 				);
-				if (!result) break;
-				rows.push(...result.items);
-				page = result.nextPage ?? undefined;
+				using api = await beforeDeadline(session, deadline);
+				if (!api) {
+					void session.then((late) => late[Symbol.dispose]()).catch(() => {});
+					return { rows, partial: true };
+				}
+				for (
+					let request = 0;
+					request < 5 && page && Date.now() < deadline;
+					request++
+				) {
+					context.consume();
+					const result: GitHubPage | undefined = await beforeDeadline(
+						api.listActivity(account.id, page),
+						deadline,
+					);
+					if (!result) break;
+					rows.push(...result.items);
+					page = result.nextPage ?? undefined;
+				}
+			} catch {
+				partial = true;
 			}
-		} catch {
-			partial = true;
-		}
-		return { rows, partial: partial || page !== undefined };
-	}));
+			return { rows, partial: partial || page !== undefined };
+		}),
+	);
 	return {
 		rows: results.flatMap((result, index) =>
 			result.rows.flatMap((row) => {
@@ -87,7 +89,7 @@ const fetchActivityResult = async (
 				return item
 					? [{ ...item, connectionId: accounts[index]?.id ?? "" }]
 					: [];
-			})
+			}),
 		),
 		partial: results.some((result) => result.partial),
 	};
@@ -98,10 +100,8 @@ export const loadGitHubActivityResult = (
 	context: ApiContext,
 	budgetMs = 8_000,
 ): Promise<GitHubActivityResult> =>
-	requestMemo(
-		context,
-		"github.activity.result",
-		() => fetchActivityResult(context, budgetMs),
+	requestMemo(context, "github.activity.result", () =>
+		fetchActivityResult(context, budgetMs),
 	);
 export const loadGitHubActivity = async (
 	context: ApiContext,
@@ -123,17 +123,15 @@ export const githubGraphql: IntegrationSchema = {
 			(await loadGitHubActivityResult(context)).partial,
 		"User.githubAccounts": (_source, _args, context) => connections(context),
 		"User.githubAccount": async (_source, args, context) =>
-			(await connections(context)).find((row) =>
-				row.id === args.connectionId
+			(await connections(context)).find(
+				(row) => row.id === args.connectionId,
 			) ?? null,
 		"GitHubAccount.repositories": async (source, args, context) => {
-			const result = await read(
-				context,
-				(api) =>
-					api.listRepositories(
-						(source as Connection).id,
-						args.page as number | undefined,
-					),
+			const result = await read(context, (api) =>
+				api.listRepositories(
+					(source as Connection).id,
+					args.page as number | undefined,
+				),
 			);
 			return {
 				items: result.items.map((row) => ({
@@ -147,14 +145,19 @@ export const githubGraphql: IntegrationSchema = {
 			};
 		},
 		"User.githubActivity": async (_source, args, context) => {
-			const query = String(args.query ?? "").toLocaleLowerCase().trim();
+			const query = String(args.query ?? "")
+				.toLocaleLowerCase()
+				.trim();
 			const rows = await activityRows(context);
-			return rows.filter((row) =>
-				!query ||
-				[row.title, row.repository, row.actor].some((value) =>
-					value.toLocaleLowerCase().includes(query)
+			return rows
+				.filter(
+					(row) =>
+						!query ||
+						[row.title, row.repository, row.actor].some((value) =>
+							value.toLocaleLowerCase().includes(query),
+						),
 				)
-			).slice(0, 30);
+				.slice(0, 30);
 		},
 		"Today.githubActivity": async (source, _args, context) => {
 			const today = source as { date?: string; from?: string; to?: string };
@@ -162,8 +165,8 @@ export const githubGraphql: IntegrationSchema = {
 			const start = today.from ?? `${date}T00:00:00.000Z`;
 			const end = today.to ?? `${date}T23:59:59.999Z`;
 			const rows = await activityRows(context);
-			return rows.filter((row) =>
-				row.createdAt >= start && row.createdAt < end
+			return rows.filter(
+				(row) => row.createdAt >= start && row.createdAt < end,
 			);
 		},
 	},

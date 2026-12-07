@@ -1,10 +1,11 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { execute, parse } from "graphql";
 import { composeSchema } from "../../api/src/schema.ts";
 import { type ApiEnv, createContext } from "../../api/src/context.ts";
 import { documentsGraphql } from "./graphql.ts";
 
-Deno.test("capture feed uses verified owner and rejects broader prefixes", async () => {
+test("capture feed uses verified owner and rejects broader prefixes", async () => {
 	const calls: unknown[][] = [];
 	const env = {
 		DOCUMENTS_ADMIN: {
@@ -34,14 +35,17 @@ Deno.test("capture feed uses verified owner and rejects broader prefixes", async
 		});
 	assert.equal((await run("capture:", "access:alice")).errors, undefined);
 	assert.equal((await run("capture:", "access:bob")).errors, undefined);
-	assert.deepEqual(calls, [["access:alice", "capture:", 100], [
-		"access:bob",
-		"capture:",
-		100,
-	]]);
-	for (
-		const prefix of ["", "capture", "capture:%", "capture:alice:", "daily:"]
-	) {
+	assert.deepEqual(calls, [
+		["access:alice", "capture:", 100],
+		["access:bob", "capture:", 100],
+	]);
+	for (const prefix of [
+		"",
+		"capture",
+		"capture:%",
+		"capture:alice:",
+		"daily:",
+	]) {
 		assert.ok((await run(prefix, "access:alice")).errors?.length, prefix);
 	}
 	assert.equal(

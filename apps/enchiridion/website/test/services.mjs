@@ -63,16 +63,16 @@ class Accounts extends RpcTarget {
 		};
 	}
 	grantService(id, service) {
-		const account = accounts.find((entry) =>
-			entry.id === id && entry.ownerId === this.owner
+		const account = accounts.find(
+			(entry) => entry.id === id && entry.ownerId === this.owner,
 		);
 		if (!account) throw new Error("Unknown account");
 		account.services = [service];
 	}
 	disconnect(id) {
 		if (mirrored) throw new Error("Storage must be removed before credentials");
-		accounts = accounts.filter((entry) =>
-			!(entry.id === id && entry.ownerId === this.owner)
+		accounts = accounts.filter(
+			(entry) => !(entry.id === id && entry.ownerId === this.owner),
 		);
 	}
 }
@@ -82,9 +82,10 @@ class Google extends RpcTarget {
 		this.owner = owner;
 	}
 	listConnections() {
-		return accounts.filter((entry) =>
-			entry.ownerId === this.owner &&
-			entry.services.includes("integrations-google")
+		return accounts.filter(
+			(entry) =>
+				entry.ownerId === this.owner &&
+				entry.services.includes("integrations-google"),
 		);
 	}
 	syncGoogle() {
@@ -94,33 +95,41 @@ class Google extends RpcTarget {
 	deleteAccount(id) {
 		if (
 			!accounts.some((entry) => entry.id === id && entry.ownerId === this.owner)
-		) throw new Error("Unknown account");
+		)
+			throw new Error("Unknown account");
 		mirrored = false;
 	}
 	listRecords(_id, collection) {
 		if (!mirrored || !this.listConnections().length) return { records: [] };
 		return {
-			records: collection === "contacts"
-				? [{
-					id: "person",
-					data: {
-						names: [{ displayName: "Ada Lovelace" }],
-						emailAddresses: [{ value: "ada@example.test" }],
-					},
-				}]
-				: collection === "calendars"
-				? [{
-					id: "primary",
-					data: { summary: "Personal", accessRole: "owner" },
-				}]
-				: [{
-					id: "event",
-					data: {
-						summary: "Design review",
-						start: { dateTime: "2026-09-10T12:00:00Z" },
-						end: { dateTime: "2026-09-10T13:00:00Z" },
-					},
-				}],
+			records:
+				collection === "contacts"
+					? [
+							{
+								id: "person",
+								data: {
+									names: [{ displayName: "Ada Lovelace" }],
+									emailAddresses: [{ value: "ada@example.test" }],
+								},
+							},
+						]
+					: collection === "calendars"
+						? [
+								{
+									id: "primary",
+									data: { summary: "Personal", accessRole: "owner" },
+								},
+							]
+						: [
+								{
+									id: "event",
+									data: {
+										summary: "Design review",
+										start: { dateTime: "2026-09-10T12:00:00Z" },
+										end: { dateTime: "2026-09-10T13:00:00Z" },
+									},
+								},
+							],
 		};
 	}
 	upcoming(_id, from, to) {
@@ -147,42 +156,50 @@ class Google extends RpcTarget {
 					calendarId: "primary",
 					calendarName: "Personal",
 					summary,
-					start: index === 0 ? { date: start.toISOString().slice(0, 10) } : {
-						dateTime: new Date(dayStart + hours[index] * 3600000)
-							.toISOString(),
-					},
-					end: index === 0
-						? {
-							date: new Date(start.getTime() + 86400000).toISOString().slice(
-								0,
-								10,
-							),
-						}
-						: {
-							dateTime: new Date(dayStart + (hours[index] + 1) * 3600000)
-								.toISOString(),
-						},
-					attendees: index === 0
-						? densePeople
-						: densePeople.slice(index, index + 4),
+					start:
+						index === 0
+							? { date: start.toISOString().slice(0, 10) }
+							: {
+									dateTime: new Date(
+										dayStart + hours[index] * 3600000,
+									).toISOString(),
+								},
+					end:
+						index === 0
+							? {
+									date: new Date(start.getTime() + 86400000)
+										.toISOString()
+										.slice(0, 10),
+								}
+							: {
+									dateTime: new Date(
+										dayStart + (hours[index] + 1) * 3600000,
+									).toISOString(),
+								},
+					attendees:
+						index === 0 ? densePeople : densePeople.slice(index, index + 4),
 				})),
 				partial: false,
 			};
 		}
 		return {
-			events: [{
-				id: "event-today",
-				calendarId: "primary",
-				calendarName: "Personal",
-				summary: "Design review",
-				start: { dateTime: start.toISOString() },
-				end: { dateTime: end.toISOString() },
-				attendees: [{
-					email: "ada@example.test",
-					displayName: "Ada Lovelace",
-					responseStatus: "accepted",
-				}],
-			}],
+			events: [
+				{
+					id: "event-today",
+					calendarId: "primary",
+					calendarName: "Personal",
+					summary: "Design review",
+					start: { dateTime: start.toISOString() },
+					end: { dateTime: end.toISOString() },
+					attendees: [
+						{
+							email: "ada@example.test",
+							displayName: "Ada Lovelace",
+							responseStatus: "accepted",
+						},
+					],
+				},
+			],
 			partial: false,
 		};
 	}
@@ -193,30 +210,34 @@ class GitHub extends RpcTarget {
 		this.owner = owner;
 	}
 	listConnections() {
-		return [{
-			id: "github-account",
-			appId: "github",
-			appName: "GitHub",
-			ownerId: this.owner,
-			providerId: "github",
-			accountLabel: "rawkode",
-			status: "connected",
-			services: ["integrations-github"],
-			scopes: ["read:user"],
-		}];
+		return [
+			{
+				id: "github-account",
+				appId: "github",
+				appName: "GitHub",
+				ownerId: this.owner,
+				providerId: "github",
+				accountLabel: "rawkode",
+				status: "connected",
+				services: ["integrations-github"],
+				scopes: ["read:user"],
+			},
+		];
 	}
 	getProfile() {
 		return { login: "rawkode", id: 145816 };
 	}
 	listRepositories() {
 		return {
-			items: [{
-				id: 1,
-				name: "rawkode",
-				full_name: "rawkode/rawkode",
-				html_url: "https://github.com/rawkode/rawkode",
-				private: false,
-			}],
+			items: [
+				{
+					id: 1,
+					name: "rawkode",
+					full_name: "rawkode/rawkode",
+					html_url: "https://github.com/rawkode/rawkode",
+					private: false,
+				},
+			],
 			nextPage: null,
 		};
 	}
@@ -246,13 +267,14 @@ class GitHub extends RpcTarget {
 						[index % 4 === 0 ? "pull_request" : "issue"]: {
 							id: index + 100,
 							node_id: `dense-${index}`,
-							title: [
-								"Improve calendar keyboard navigation",
-								"Keep note changes across navigation",
-								"Clarify account connection status",
-								"Handle overlapping events in the day view",
-								"Update documentation links",
-							][index % 5] + ` (${index + 1})`,
+							title:
+								[
+									"Improve calendar keyboard navigation",
+									"Keep note changes across navigation",
+									"Clarify account connection status",
+									"Handle overlapping events in the day view",
+									"Update documentation links",
+								][index % 5] + ` (${index + 1})`,
 							html_url: `https://github.com/rawkode/enchiridion/issues/${
 								index + 100
 							}`,
@@ -263,22 +285,24 @@ class GitHub extends RpcTarget {
 			};
 		}
 		return {
-			items: [{
-				id: "github-event-today",
-				type: "IssuesEvent",
-				created_at: new Date().toISOString(),
-				actor: { login: "rawkode" },
-				repo: { name: "rawkode/rawkode" },
-				payload: {
-					action: "opened",
-					issue: {
-						id: 42,
-						node_id: "I_fixture",
-						title: "Ship canonical entities",
-						html_url: "https://github.com/rawkode/rawkode/issues/42",
+			items: [
+				{
+					id: "github-event-today",
+					type: "IssuesEvent",
+					created_at: new Date().toISOString(),
+					actor: { login: "rawkode" },
+					repo: { name: "rawkode/rawkode" },
+					payload: {
+						action: "opened",
+						issue: {
+							id: 42,
+							node_id: "I_fixture",
+							title: "Ship canonical entities",
+							html_url: "https://github.com/rawkode/rawkode/issues/42",
+						},
 					},
 				},
-			}],
+			],
 			nextPage: null,
 		};
 	}
@@ -305,17 +329,19 @@ export default {
 			dense = true;
 			return new Response("Dense fixture enabled");
 		}
-		accounts = [{
-			id: "account",
-			appId: app.id,
-			appName: app.name,
-			ownerId: pendingOwner,
-			providerId: "google",
-			accountLabel: "david@example.test",
-			status: "connected",
-			services: [],
-			scopes: app.scopes,
-		}];
+		accounts = [
+			{
+				id: "account",
+				appId: app.id,
+				appName: app.name,
+				ownerId: pendingOwner,
+				providerId: "google",
+				accountLabel: "david@example.test",
+				status: "connected",
+				services: [],
+				scopes: app.scopes,
+			},
+		];
 		return new Response(null, {
 			status: 303,
 			headers: { Location: `${url.origin}/admin/oauth?result=connected` },

@@ -1,11 +1,11 @@
-import { expect } from "expect";
+import { expect, test } from "bun:test";
 import {
 	boundedVoiceLoader,
 	boundedVoiceToolResult,
 	createBoundedVoiceExecutor,
 } from "../src/execution-limits.ts";
 
-Deno.test("voice sandbox overrides unrestricted loader network and CPU settings", async () => {
+test("voice sandbox overrides unrestricted loader network and CPU settings", async () => {
 	const seen: WorkerLoaderWorkerCode[] = [];
 	let deferred:
 		| (() => WorkerLoaderWorkerCode | Promise<WorkerLoaderWorkerCode>)
@@ -38,21 +38,22 @@ Deno.test("voice sandbox overrides unrestricted loader network and CPU settings"
 	}
 });
 
-Deno.test("voice code results drop generated logs and reject oversized UTF8 data", () => {
+test("voice code results drop generated logs and reject oversized UTF8 data", () => {
 	expect(
 		boundedVoiceToolResult({
 			result: { events: [] },
 			logs: ["private debug data"],
 		}),
 	).toEqual({ result: { events: [] } });
-	expect(() => boundedVoiceToolResult({ result: "界".repeat(10_000) }))
-		.toThrow();
+	expect(() =>
+		boundedVoiceToolResult({ result: "界".repeat(10_000) }),
+	).toThrow();
 	const cyclic: Record<string, unknown> = {};
 	cyclic.self = cyclic;
 	expect(() => boundedVoiceToolResult({ result: cyclic })).toThrow();
 });
 
-Deno.test("voice host deadline disposes outstanding entrypoint and worker handles", async () => {
+test("voice host deadline disposes outstanding entrypoint and worker handles", async () => {
 	const disposed: string[] = [];
 	const entrypoint = {
 		[Symbol.dispose]: () => {
@@ -70,11 +71,13 @@ Deno.test("voice host deadline disposes outstanding entrypoint and worker handle
 		loader,
 		(tracked) => ({
 			execute: () => {
-				tracked.load({
-					mainModule: "a.js",
-					modules: { "a.js": "" },
-					compatibilityDate: "2026-07-11",
-				}).getEntrypoint();
+				tracked
+					.load({
+						mainModule: "a.js",
+						modules: { "a.js": "" },
+						compatibilityDate: "2026-07-11",
+					})
+					.getEntrypoint();
 				return new Promise(() => {});
 			},
 		}),
@@ -84,7 +87,7 @@ Deno.test("voice host deadline disposes outstanding entrypoint and worker handle
 	expect(result.error).toContain("deadline");
 	expect(disposed).toEqual(["entrypoint", "worker"]);
 });
-Deno.test("voice host abort disposes handles without waiting for an uncooperative executor", async () => {
+test("voice host abort disposes handles without waiting for an uncooperative executor", async () => {
 	const abort = new AbortController();
 	let disposed = false;
 	const worker = {
@@ -114,14 +117,12 @@ Deno.test("voice host abort disposes handles without waiting for an uncooperativ
 	expect(disposed).toBe(true);
 });
 
-Deno.test("voice executor failures retain safe classification without leaking error text", () => {
-	for (
-		const [error, expected] of [
-			["provider said private secret", "executor_failed"],
-			["Voice execution deadline or cancellation", "executor_deadline"],
-			["Voice execution canceled", "executor_cancelled"],
-		]
-	) {
+test("voice executor failures retain safe classification without leaking error text", () => {
+	for (const [error, expected] of [
+		["provider said private secret", "executor_failed"],
+		["Voice execution deadline or cancellation", "executor_deadline"],
+		["Voice execution canceled", "executor_cancelled"],
+	]) {
 		expect(() => boundedVoiceToolResult({ result: undefined, error })).toThrow(
 			expected,
 		);

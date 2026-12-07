@@ -9,28 +9,29 @@ import {
 	uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 
-export const calendarSyncs = sqliteTable("calendar_syncs", {
-	connectionId: text("connection_id"),
-	ownerId: text("owner_id").notNull(),
-	syncToken: text("sync_token"),
-	syncedAt: integer("synced_at"),
-	lease: text("lease"),
-	leaseUntil: integer("lease_until"),
-}, (table) => [primaryKey({ columns: [table.connectionId] })]);
+export const calendarSyncs = sqliteTable(
+	"calendar_syncs",
+	{
+		connectionId: text("connection_id"),
+		ownerId: text("owner_id").notNull(),
+		syncToken: text("sync_token"),
+		syncedAt: integer("synced_at"),
+		lease: text("lease"),
+		leaseUntil: integer("lease_until"),
+	},
+	(table) => [primaryKey({ columns: [table.connectionId] })],
+);
 
 export const calendarEvents = sqliteTable(
 	"calendar_events",
 	{
-		connectionId: text("connection_id").notNull().references(
-			() => calendarSyncs.connectionId,
-			{ onDelete: "cascade" },
-		),
+		connectionId: text("connection_id")
+			.notNull()
+			.references(() => calendarSyncs.connectionId, { onDelete: "cascade" }),
 		eventId: text("event_id").notNull(),
 		data: text("data").notNull(),
 	},
-	(
-		table,
-	) => [
+	(table) => [
 		primaryKey({ columns: [table.connectionId, table.eventId] }),
 		check("calendar_events_data_json", sql`json_valid(${table.data})`),
 	],
@@ -44,9 +45,7 @@ export const calendarStaging = sqliteTable(
 		data: text("data").notNull(),
 		cancelled: integer("cancelled").notNull(),
 	},
-	(
-		table,
-	) => [
+	(table) => [
 		primaryKey({ columns: [table.runId, table.eventId] }),
 		check("calendar_staging_data_json", sql`json_valid(${table.data})`),
 	],
@@ -78,9 +77,7 @@ export const googleRecords = sqliteTable(
 		deleted: integer("deleted").notNull().default(0),
 		sourceRevision: text("source_revision"),
 	},
-	(
-		table,
-	) => [
+	(table) => [
 		primaryKey({
 			columns: [table.connectionId, table.collection, table.resourceId],
 		}),
@@ -97,9 +94,7 @@ export const googleStaging = sqliteTable(
 		deleted: integer("deleted").notNull(),
 		sourceRevision: text("source_revision"),
 	},
-	(
-		table,
-	) => [
+	(table) => [
 		primaryKey({ columns: [table.generation, table.resourceId] }),
 		check("google_staging_data_json", sql`json_valid(${table.data})`),
 	],
@@ -146,11 +141,15 @@ export const entityProjectionOutbox = sqliteTable(
 	],
 );
 
-export const gmailWatches = sqliteTable("gmail_watches", {
-	connectionId: text("connection_id"),
-	email: text("email").notNull(),
-	expiration: integer("expiration").notNull(),
-	historyId: text("history_id").notNull(),
-	notifiedAt: integer("notified_at"),
-	renewedAt: integer("renewed_at").notNull(),
-}, (table) => [primaryKey({ columns: [table.connectionId] })]);
+export const gmailWatches = sqliteTable(
+	"gmail_watches",
+	{
+		connectionId: text("connection_id"),
+		email: text("email").notNull(),
+		expiration: integer("expiration").notNull(),
+		historyId: text("history_id").notNull(),
+		notifiedAt: integer("notified_at"),
+		renewedAt: integer("renewed_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.connectionId] })],
+);

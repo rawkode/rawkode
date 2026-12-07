@@ -33,14 +33,17 @@ export default (
 					store,
 					name: `e2-${stage}-integrations-oauth-keyring`,
 					value: Output.map(material.text, (value) =>
-						Redacted.make(JSON.stringify({
-							active: "primary",
-							keys: {
-								primary: Buffer.from(Redacted.value(value), "hex").toString(
-									"base64",
-								),
-							},
-						}))),
+						Redacted.make(
+							JSON.stringify({
+								active: "primary",
+								keys: {
+									primary: Buffer.from(Redacted.value(value), "hex").toString(
+										"base64",
+									),
+								},
+							}),
+						),
+					),
 				}),
 		);
 		return Effect.flatMap(keyring, (keyringSecret) =>
@@ -53,9 +56,7 @@ export default (
 						migrations: fileURLToPath(new URL("./migrations", import.meta.url)),
 					}),
 					WEBSITE_ORIGIN: Config.string("WEBSITE_DOMAIN").pipe(
-						Config.map((domain) =>
-							`https://${domain}`
-						),
+						Config.map((domain) => `https://${domain}`),
 					),
 					TOKEN_KEYRING: keyringSecret,
 					GOOGLE_CLIENT_ID: Cloudflare.SecretsStore.Secret("google-client-id", {
@@ -107,5 +108,6 @@ export default (
 					),
 				},
 				crons: ["17 * * * *"],
-			}));
+			}),
+		);
 	});

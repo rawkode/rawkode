@@ -48,14 +48,19 @@ const localRuntime = (directory) =>
 		Layer.provide(Internet.InternetLive),
 		Layer.provideMerge(layerRegistry()),
 		Layer.provide(PathsLive),
-		Layer.provide(Layer.succeed(
-			Docker,
-			new Proxy({}, {
-				get: () => {
-					throw new Error("Containers are outside this smoke test");
-				},
-			}),
-		)),
+		Layer.provide(
+			Layer.succeed(
+				Docker,
+				new Proxy(
+					{},
+					{
+						get: () => {
+							throw new Error("Containers are outside this smoke test");
+						},
+					},
+				),
+			),
+		),
 		Layer.provide(WorkerdLive),
 	);
 
@@ -104,11 +109,13 @@ const config = {
 	name: "voice-code-smoke",
 	compatibilityDate: "2026-07-11",
 	compatibilityFlags: ["nodejs_compat"],
-	modules: [{
-		name: "index.js",
-		type: "ESModule",
-		content: bundle.outputFiles[0].text,
-	}],
+	modules: [
+		{
+			name: "index.js",
+			type: "ESModule",
+			content: bundle.outputFiles[0].text,
+		},
+	],
 	bindings: [WorkerLoader.local("LOADER")],
 };
 try {
@@ -142,7 +149,7 @@ try {
 					"Local workerd did not enforce the configured50ms CPU limit; CPU-bound cancellation remains unverified",
 				);
 				console.log("PASS CPU-bound execution rejected");
-			})
+			}),
 		),
 		Effect.scoped,
 		Effect.provide(localRuntime(join(temporary, "storage"))),

@@ -4,8 +4,10 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const isValidDate = (value: unknown): value is string => {
 	if (typeof value !== "string" || !datePattern.test(value)) return false;
 	const parsed = Date.parse(`${value}T00:00:00.000Z`);
-	return Number.isFinite(parsed) &&
-		new Date(parsed).toISOString().slice(0, 10) === value;
+	return (
+		Number.isFinite(parsed) &&
+		new Date(parsed).toISOString().slice(0, 10) === value
+	);
 };
 const validDate = (value: unknown): string =>
 	isValidDate(value) ? value : new Date().toISOString().slice(0, 10);
@@ -24,8 +26,11 @@ export const todayGraphql: IntegrationSchema = {
 			const suppliedTo = validBound(args.to);
 			const fromTime = suppliedFrom ? Date.parse(suppliedFrom) : NaN;
 			const toTime = suppliedTo ? Date.parse(suppliedTo) : NaN;
-			const validRange = Number.isFinite(fromTime) && Number.isFinite(toTime) &&
-				toTime > fromTime && toTime - fromTime <= 3 * 86_400_000;
+			const validRange =
+				Number.isFinite(fromTime) &&
+				Number.isFinite(toTime) &&
+				toTime > fromTime &&
+				toTime - fromTime <= 3 * 86_400_000;
 			const from = validRange ? suppliedFrom! : `${date}T00:00:00.000Z`;
 			const to = validRange
 				? suppliedTo!

@@ -25,18 +25,23 @@ export const githubAppConfigured = (
 	GITHUB_WEBHOOK_SECRET: NonNullable<GitHubEnv["GITHUB_WEBHOOK_SECRET"]>;
 } =>
 	Boolean(
-		env.DB && env.GITHUB_INSTALLATIONS && env.ENTITIES_ADMIN &&
+		env.DB &&
+			env.GITHUB_INSTALLATIONS &&
+			env.ENTITIES_ADMIN &&
 			env.GITHUB_APP_ID &&
-			env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_WEBHOOK_SECRET,
+			env.GITHUB_APP_PRIVATE_KEY &&
+			env.GITHUB_WEBHOOK_SECRET,
 	);
 
 const apiOrigin = (env: GitHubEnv): string => {
 	if (!env.GITHUB_API_ORIGIN) return "https://api.github.com";
 	const url = new URL(env.GITHUB_API_ORIGIN);
 	if (
-		url.origin !== env.GITHUB_API_ORIGIN || url.protocol !== "http:" ||
+		url.origin !== env.GITHUB_API_ORIGIN ||
+		url.protocol !== "http:" ||
 		!["localhost", "127.0.0.1"].includes(url.hostname)
-	) throw new Error("The GitHub test API must be an HTTP loopback origin");
+	)
+		throw new Error("The GitHub test API must be an HTTP loopback origin");
 	return url.origin;
 };
 
@@ -81,8 +86,9 @@ export const verifyGitHubWebhook = async (
 		["verify"],
 	);
 	if (
-		!await crypto.subtle.verify("HMAC", key, signature as BufferSource, body)
-	) throw new Error("Invalid webhook signature");
+		!(await crypto.subtle.verify("HMAC", key, signature as BufferSource, body))
+	)
+		throw new Error("Invalid webhook signature");
 	let value: unknown;
 	try {
 		value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(body));
@@ -94,10 +100,8 @@ export const verifyGitHubWebhook = async (
 	}
 	const deliveryId = request.headers.get("X-GitHub-Delivery") ?? "";
 	const event = request.headers.get("X-GitHub-Event") ?? "";
-	if (
-		!/^[0-9a-f-]{16,64}$/i.test(deliveryId) ||
-		!/^[a-z_]{1,100}$/.test(event)
-	) throw new Error("Invalid webhook headers");
+	if (!/^[0-9a-f-]{16,64}$/i.test(deliveryId) || !/^[a-z_]{1,100}$/.test(event))
+		throw new Error("Invalid webhook headers");
 	return { deliveryId, event, payload: value as Record<string, unknown> };
 };
 
@@ -176,9 +180,7 @@ export const readGitHubInstallation = async (
 	return value as Record<string, unknown>;
 };
 
-export const assertReadOnlyPermissions = (
-	value: unknown,
-): void => {
+export const assertReadOnlyPermissions = (value: unknown): void => {
 	if (!value || typeof value !== "object" || Array.isArray(value)) {
 		throw new Error("GitHub App permissions are unavailable");
 	}
@@ -220,9 +222,10 @@ export const installationAccessToken = async (
 		throw new Error("GitHub App installation token is unavailable");
 	}
 	const value: unknown = await response.json();
-	const token = value && typeof value === "object"
-		? (value as Record<string, unknown>).token
-		: undefined;
+	const token =
+		value && typeof value === "object"
+			? (value as Record<string, unknown>).token
+			: undefined;
 	if (typeof token !== "string" || !token || token.length > 4096) {
 		throw new Error("GitHub returned an invalid installation token");
 	}

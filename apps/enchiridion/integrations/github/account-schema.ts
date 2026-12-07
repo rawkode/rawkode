@@ -36,28 +36,39 @@ export const repositories = sqliteTable("github_repositories", {
 	sourceRevision: text("source_revision").notNull(),
 });
 
-export const syncCursors = sqliteTable("github_sync_cursors", {
-	kind: text().notNull(),
-	repositoryId: text("repository_id").notNull().default(""),
-	cursor: text(),
-	generation: text().notNull(),
-	status: text().notNull(),
-	updatedAt: integer("updated_at").notNull(),
-}, (table) => [primaryKey({ columns: [table.kind, table.repositoryId] })]);
+export const syncCursors = sqliteTable(
+	"github_sync_cursors",
+	{
+		kind: text().notNull(),
+		repositoryId: text("repository_id").notNull().default(""),
+		cursor: text(),
+		generation: text().notNull(),
+		status: text().notNull(),
+		updatedAt: integer("updated_at").notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.kind, table.repositoryId] })],
+);
 
-export const githubRecords = sqliteTable("github_records", {
-	resourceType: text("resource_type").notNull(),
-	resourceId: text("resource_id").notNull(),
-	repositoryId: text("repository_id").notNull(),
-	data: text().notNull(),
-	sourceRevision: text("source_revision").notNull(),
-	active: integer({ mode: "boolean" }).notNull().default(true),
-	generation: text().notNull(),
-}, (table) => [
-	primaryKey({ columns: [table.resourceType, table.resourceId] }),
-	index("github_records_repository").on(table.repositoryId, table.resourceType),
-	check("github_records_data_json", sql`json_valid(${table.data})`),
-]);
+export const githubRecords = sqliteTable(
+	"github_records",
+	{
+		resourceType: text("resource_type").notNull(),
+		resourceId: text("resource_id").notNull(),
+		repositoryId: text("repository_id").notNull(),
+		data: text().notNull(),
+		sourceRevision: text("source_revision").notNull(),
+		active: integer({ mode: "boolean" }).notNull().default(true),
+		generation: text().notNull(),
+	},
+	(table) => [
+		primaryKey({ columns: [table.resourceType, table.resourceId] }),
+		index("github_records_repository").on(
+			table.repositoryId,
+			table.resourceType,
+		),
+		check("github_records_data_json", sql`json_valid(${table.data})`),
+	],
+);
 
 /** Tracks every selected repository that makes a shared user/org observable. */
 export const githubRecordRepositories = sqliteTable(

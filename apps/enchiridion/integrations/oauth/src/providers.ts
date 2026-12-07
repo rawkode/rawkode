@@ -76,8 +76,8 @@ export const normalizeScopes = (scopes: string[]): string[] => {
 				scope === "https://www.googleapis.com/auth/userinfo.email"
 					? "email"
 					: scope === "https://www.googleapis.com/auth/userinfo.profile"
-					? "profile"
-					: scope
+						? "profile"
+						: scope,
 			),
 		),
 	].sort();
@@ -92,7 +92,8 @@ export const provider = (id: string, env: OAuthEnv) => {
 	if (local) {
 		const url = new URL(local);
 		if (
-			!websiteOrigin(env).startsWith("http:") || url.origin !== local ||
+			!websiteOrigin(env).startsWith("http:") ||
+			url.origin !== local ||
 			url.protocol !== "http:" ||
 			!["localhost", "127.0.0.1"].includes(url.hostname)
 		) {
@@ -101,31 +102,32 @@ export const provider = (id: string, env: OAuthEnv) => {
 			);
 		}
 	}
-	const server: oauth.AuthorizationServer = id === "github"
-		? {
-			issuer: local || "https://github.com/login/oauth",
-			authorization_endpoint: local
-				? `${local}/authorize/github`
-				: "https://github.com/login/oauth/authorize",
-			token_endpoint: local
-				? `${local}/token/github`
-				: "https://github.com/login/oauth/access_token",
-		}
-		: {
-			issuer: local || "https://accounts.google.com",
-			authorization_endpoint: local
-				? `${local}/authorize`
-				: "https://accounts.google.com/o/oauth2/v2/auth",
-			token_endpoint: local
-				? `${local}/token`
-				: "https://oauth2.googleapis.com/token",
-			userinfo_endpoint: local
-				? `${local}/userinfo`
-				: "https://openidconnect.googleapis.com/v1/userinfo",
-			jwks_uri: local
-				? `${local}/jwks`
-				: "https://www.googleapis.com/oauth2/v3/certs",
-		};
+	const server: oauth.AuthorizationServer =
+		id === "github"
+			? {
+					issuer: local || "https://github.com/login/oauth",
+					authorization_endpoint: local
+						? `${local}/authorize/github`
+						: "https://github.com/login/oauth/authorize",
+					token_endpoint: local
+						? `${local}/token/github`
+						: "https://github.com/login/oauth/access_token",
+				}
+			: {
+					issuer: local || "https://accounts.google.com",
+					authorization_endpoint: local
+						? `${local}/authorize`
+						: "https://accounts.google.com/o/oauth2/v2/auth",
+					token_endpoint: local
+						? `${local}/token`
+						: "https://oauth2.googleapis.com/token",
+					userinfo_endpoint: local
+						? `${local}/userinfo`
+						: "https://openidconnect.googleapis.com/v1/userinfo",
+					jwks_uri: local
+						? `${local}/jwks`
+						: "https://www.googleapis.com/oauth2/v3/certs",
+				};
 	const options = {
 		signal: () => AbortSignal.timeout(10_000),
 		[oauth.allowInsecureRequests]: Boolean(local),
@@ -146,11 +148,12 @@ export const provider = (id: string, env: OAuthEnv) => {
 				return normalizeScopes([...github.identityScopes, ...scopes]);
 			}
 			if (
-				scopes.some((scope) =>
-					!["openid", "email", "profile"].includes(scope) &&
-					!/^https:\/\/www\.googleapis\.com\/auth\/[a-zA-Z0-9._/-]+$/.test(
-						scope,
-					)
+				scopes.some(
+					(scope) =>
+						!["openid", "email", "profile"].includes(scope) &&
+						!/^https:\/\/www\.googleapis\.com\/auth\/[a-zA-Z0-9._/-]+$/.test(
+							scope,
+						),
 				)
 			) {
 				throw new OAuthError("Enter valid Google OAuth scopes.");
@@ -192,8 +195,10 @@ export const coversScopes = (
 	required: readonly string[],
 ): boolean =>
 	required.every((scope) =>
-		granted.some((grant) =>
-			grant === scope ||
-			(providerId === "github" && githubScopeCoverage[grant]?.includes(scope))
-		)
+		granted.some(
+			(grant) =>
+				grant === scope ||
+				(providerId === "github" &&
+					githubScopeCoverage[grant]?.includes(scope)),
+		),
 	);

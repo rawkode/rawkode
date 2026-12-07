@@ -22,7 +22,7 @@ const escape = (value: string) =>
 export const startMockGoogle = async (port = 8790) => {
 	const keys = await generateKeyPair("RS256", { extractable: true });
 	const jwk = {
-		...await exportJWK(keys.publicKey),
+		...(await exportJWK(keys.publicKey)),
 		kid: "local",
 		alg: "RS256",
 		use: "sig",
@@ -38,9 +38,10 @@ export const startMockGoogle = async (port = 8790) => {
 	let omitRotatedRefresh = false;
 	let refreshDelayMs = 0;
 	let origin = "";
-	const server = Deno.serve(
-		{ hostname: "127.0.0.1", port, onListen: () => {} },
-		async (request) => {
+	const server = Bun.serve({
+		hostname: "127.0.0.1",
+		port,
+		fetch: async (request) => {
 			const url = new URL(request.url);
 			const json = (value: unknown, status = 200) =>
 				Response.json(value, { status });
@@ -58,7 +59,7 @@ export const startMockGoogle = async (port = 8790) => {
 				});
 			}
 			if (url.pathname === "/__test/control" && request.method === "POST") {
-				const body = await request.json() as {
+				const body = (await request.json()) as {
 					revision?: number;
 					rejectRefresh?: boolean;
 					failSecondPage?: boolean;
@@ -78,22 +79,27 @@ export const startMockGoogle = async (port = 8790) => {
 				const redirect = url.searchParams.get("redirect_uri");
 				if (
 					!redirect ||
-					!/^http:\/\/(localhost|127\.0\.0\.1):\d+\/oauth\/callback\/google$/
-						.test(redirect) ||
+					!/^http:\/\/(localhost|127\.0\.0\.1):\d+\/oauth\/callback\/google$/.test(
+						redirect,
+					) ||
 					url.searchParams.get("response_type") !== "code" ||
 					url.searchParams.get("code_challenge_method") !== "S256"
-				) return json({ error: "invalid_request" }, 400);
+				)
+					return json({ error: "invalid_request" }, 400);
 				if (!url.searchParams.has("approve")) {
 					return new Response(
-						`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Local Google test provider</title></head><body style="font:17px system-ui;max-width:640px;margin:10vh auto;padding:24px"><h1>Local Google test provider</h1><p>This uses a test account and sample calendar events. No request goes to Google.</p><p>Permissions: ${
-							escape(url.searchParams.get("scope") || "")
-						}</p><form method="get">${
-							[...url.searchParams].map(([key, value]) =>
-								`<input type="hidden" name="${escape(key)}" value="${
-									escape(value)
-								}">`
-							).join("")
-						}<button name="approve" value="yes" style="font:inherit;padding:12px">Connect test account</button> <button name="approve" value="no" style="font:inherit;padding:12px">Cancel</button></form></body></html>`,
+						`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Local Google test provider</title></head><body style="font:17px system-ui;max-width:640px;margin:10vh auto;padding:24px"><h1>Local Google test provider</h1><p>This uses a test account and sample calendar events. No request goes to Google.</p><p>Permissions: ${escape(
+							url.searchParams.get("scope") || "",
+						)}</p><form method="get">${[...url.searchParams]
+							.map(
+								([key, value]) =>
+									`<input type="hidden" name="${escape(key)}" value="${escape(
+										value,
+									)}">`,
+							)
+							.join(
+								"",
+							)}<button name="approve" value="yes" style="font:inherit;padding:12px">Connect test account</button> <button name="approve" value="no" style="font:inherit;padding:12px">Cancel</button></form></body></html>`,
 						{
 							headers: {
 								"Content-Type": "text/html; charset=utf-8",
@@ -105,8 +111,7 @@ export const startMockGoogle = async (port = 8790) => {
 				const callback = new URL(redirect);
 				callback.searchParams.set("state", url.searchParams.get("state") || "");
 				if (url.searchParams.get("approve") !== "yes") {
-					callback.searchParams
-						.set("error", "access_denied");
+					callback.searchParams.set("error", "access_denied");
 				} else {
 					const code = crypto.randomUUID();
 					codes.set(code, {
@@ -124,9 +129,12 @@ export const startMockGoogle = async (port = 8790) => {
 			if (url.pathname === "/token" && request.method === "POST") {
 				const body = new URLSearchParams(await request.text());
 				if (!body.get("client_secret")) {
-					return json({
-						error: "invalid_client",
-					}, 401);
+					return json(
+						{
+							error: "invalid_client",
+						},
+						401,
+					);
 				}
 				const refreshing = body.get("grant_type") === "refresh_token";
 				let grant: Grant | undefined;
@@ -136,44 +144,48 @@ export const startMockGoogle = async (port = 8790) => {
 					grant = refreshTokens.get(body.get("refresh_token") || "");
 					if (rejectRefresh) return json({ error: "invalid_grant" }, 400);
 					if (grant && !omitRotatedRefresh) {
-						refreshTokens.delete(
-							body.get("refresh_token")!,
-						);
+						refreshTokens.delete(body.get("refresh_token")!);
 					}
 				} else if (body.get("grant_type") === "authorization_code") {
 					const code = body.get("code") || "";
 					grant = codes.get(code);
 					codes.delete(code);
-					const challenge = createHash("sha256").update(
-						body.get("code_verifier") || "",
-					).digest("base64url");
+					const challenge = createHash("sha256")
+						.update(body.get("code_verifier") || "")
+						.digest("base64url");
 					if (
-						!grant || grant.challenge !== challenge ||
+						!grant ||
+						grant.challenge !== challenge ||
 						grant.redirectUri !== body.get("redirect_uri")
-					) return json({ error: "invalid_grant" }, 400);
+					)
+						return json({ error: "invalid_grant" }, 400);
 				}
 				if (!grant || grant.clientId !== body.get("client_id")) {
-					return json({
-						error: "invalid_grant",
-					}, 400);
+					return json(
+						{
+							error: "invalid_grant",
+						},
+						400,
+					);
 				}
 				const access = crypto.randomUUID();
 				const refresh = crypto.randomUUID();
 				accessTokens.set(access, grant);
 				if (!refreshing || !omitRotatedRefresh) {
-					refreshTokens.set(
-						refresh,
-						grant,
-					);
+					refreshTokens.set(refresh, grant);
 				}
 				const idToken = await new SignJWT({
 					email: "alex@example.test",
 					email_verified: true,
 					nonce: grant.nonce,
 				})
-					.setProtectedHeader({ alg: "RS256", kid: "local" }).setIssuer(origin)
-					.setAudience(grant.clientId).setSubject(grant.account).setIssuedAt()
-					.setExpirationTime("1h").sign(keys.privateKey);
+					.setProtectedHeader({ alg: "RS256", kid: "local" })
+					.setIssuer(origin)
+					.setAudience(grant.clientId)
+					.setSubject(grant.account)
+					.setIssuedAt()
+					.setExpirationTime("1h")
+					.sign(keys.privateKey);
 				return json({
 					access_token: access,
 					...(!refreshing || !omitRotatedRefresh
@@ -198,40 +210,51 @@ export const startMockGoogle = async (port = 8790) => {
 			}
 			if (url.pathname === "/calendar/v3/users/me/calendarList") {
 				return json({
-					items: [{ id: "primary", summary: "Personal", accessRole: "owner" }, {
-						id: "work",
-						summary: "Work",
-						accessRole: "reader",
-					}],
+					items: [
+						{ id: "primary", summary: "Personal", accessRole: "owner" },
+						{
+							id: "work",
+							summary: "Work",
+							accessRole: "reader",
+						},
+					],
 					nextSyncToken: `list-${revision}`,
 				});
 			}
 			if (url.pathname === "/calendar/v3/calendars/work/events") {
 				return json({
-					items: [{
-						id: "planning",
-						summary: "Work planning",
-						start: { date: "2026-09-15" },
-					}],
+					items: [
+						{
+							id: "planning",
+							summary: "Work planning",
+							start: { date: "2026-09-15" },
+						},
+					],
 					nextSyncToken: `work-${revision}`,
 				});
 			}
 			if (url.pathname === "/v1/people/me/connections") {
 				if (url.searchParams.get("syncToken") && revision >= 3) {
-					return json({
-						error: { details: [{ reason: "EXPIRED_SYNC_TOKEN" }] },
-					}, 400);
+					return json(
+						{
+							error: { details: [{ reason: "EXPIRED_SYNC_TOKEN" }] },
+						},
+						400,
+					);
 				}
 				return json({
-					connections: [{
-						resourceName: "people/alex",
-						names: [{ displayName: revision >= 2 ? "Alex Updated" : "Alex" }],
-						emailAddresses: [{ value: "alex@example.test" }],
-					}, {
-						resourceName: "people/deleted",
-						metadata: { deleted: revision >= 2 },
-						names: [{ displayName: "Former contact" }],
-					}],
+					connections: [
+						{
+							resourceName: "people/alex",
+							names: [{ displayName: revision >= 2 ? "Alex Updated" : "Alex" }],
+							emailAddresses: [{ value: "alex@example.test" }],
+						},
+						{
+							resourceName: "people/deleted",
+							metadata: { deleted: revision >= 2 },
+							names: [{ displayName: "Former contact" }],
+						},
+					],
 					nextSyncToken: `people-${revision}`,
 				});
 			}
@@ -261,9 +284,8 @@ export const startMockGoogle = async (port = 8790) => {
 			}
 			if (url.pathname === "/calendar/v3/calendars/primary/events") {
 				const cursor = url.searchParams.get("syncToken");
-				if (
-					cursor && cursor !== `sync-${revision}` && revision >= 3
-				) return json({ error: "expired" }, 410);
+				if (cursor && cursor !== `sync-${revision}` && revision >= 3)
+					return json({ error: "expired" }, 410);
 				if (cursor === `sync-${revision}`) {
 					return json({
 						items: [],
@@ -271,34 +293,39 @@ export const startMockGoogle = async (port = 8790) => {
 					});
 				}
 				if (failSecondPage && url.searchParams.has("pageToken")) {
-					return json({
-						error: "temporary",
-					}, 503);
+					return json(
+						{
+							error: "temporary",
+						},
+						503,
+					);
 				}
 				const first = {
 					id: "planning",
-					summary: revision >= 2
-						? "Weekly planning (updated)"
-						: "Weekly planning",
+					summary:
+						revision >= 2 ? "Weekly planning (updated)" : "Weekly planning",
 					status: "confirmed",
 					start: { dateTime: "2026-09-14T09:00:00Z" },
 					end: { dateTime: "2026-09-14T09:30:00Z" },
 				};
-				const second = revision >= 2 ? { id: "focus", status: "cancelled" } : {
-					id: "focus",
-					summary: "Focus time",
-					status: "confirmed",
-					start: { dateTime: "2026-09-14T10:00:00Z" },
-					end: { dateTime: "2026-09-14T11:00:00Z" },
-				};
+				const second =
+					revision >= 2
+						? { id: "focus", status: "cancelled" }
+						: {
+								id: "focus",
+								summary: "Focus time",
+								status: "confirmed",
+								start: { dateTime: "2026-09-14T10:00:00Z" },
+								end: { dateTime: "2026-09-14T11:00:00Z" },
+							};
 				return url.searchParams.has("pageToken")
 					? json({ items: [second], nextSyncToken: `sync-${revision}` })
 					: json({ items: [first], nextPageToken: "page-2" });
 			}
 			return new Response("Not found", { status: 404 });
 		},
-	);
-	origin = `http://127.0.0.1:${server.addr.port}`;
+	});
+	origin = `http://127.0.0.1:${server.port}`;
 	return { server, origin };
 };
 

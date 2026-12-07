@@ -52,18 +52,19 @@ export const parsePaneStack = (params: URLSearchParams): PaneParseResult => {
 		values.reduce(
 			(length, value) => length + encodeURIComponent(value).length,
 			0,
-		) >
-			MAX_PANE_QUERY_LENGTH
-	) return { ok: false, reason: "too-long" };
+		) > MAX_PANE_QUERY_LENGTH
+	)
+		return { ok: false, reason: "too-long" };
 	const panes = values.map(decodePane);
 	if (panes.some((pane) => !pane)) return { ok: false, reason: "invalid" };
 	const valid = panes as PaneDescriptor[];
 	if (
 		valid[0]?.kind !== "document" ||
-		valid.slice(1).some((pane) =>
-			pane.kind === "document" && !pane.id.startsWith("event:")
-		)
-	) return { ok: false, reason: "invalid-order" };
+		valid
+			.slice(1)
+			.some((pane) => pane.kind === "document" && !pane.id.startsWith("event:"))
+	)
+		return { ok: false, reason: "invalid-order" };
 	const keys = valid.map(encodePane);
 	if (new Set(keys).size !== keys.length) {
 		return { ok: false, reason: "duplicate" };
@@ -93,10 +94,7 @@ export interface PaneNavigatorHooks {
 		current: readonly PaneDescriptor[],
 		next: readonly PaneDescriptor[],
 	) => Promise<boolean>;
-	commit: (
-		panes: readonly PaneDescriptor[],
-		mode: PaneHistoryMode,
-	) => void;
+	commit: (panes: readonly PaneDescriptor[], mode: PaneHistoryMode) => void;
 }
 
 /** Serialize navigation so a slow save cannot reorder rapid URL transitions. */
@@ -113,7 +111,7 @@ export const createPaneNavigator = (
 		const target = [...next];
 		const operation = queue.then(async () => {
 			if (sameStack(current, target)) return true;
-			if (!await hooks.prepareForTransition(current, target)) return false;
+			if (!(await hooks.prepareForTransition(current, target))) return false;
 			current = target;
 			hooks.commit([...current], mode);
 			return true;
@@ -123,20 +121,21 @@ export const createPaneNavigator = (
 	};
 	const openPane = (sourceIndex: number, descriptor: PaneDescriptor) => {
 		if (
-			!Number.isInteger(sourceIndex) || sourceIndex < 0 ||
+			!Number.isInteger(sourceIndex) ||
+			sourceIndex < 0 ||
 			sourceIndex >= current.length
-		) return Promise.resolve(false);
+		)
+			return Promise.resolve(false);
 		const pane = decodePane(encodePane(descriptor));
 		if (!pane || (pane.kind === "document" && !pane.id.startsWith("event:"))) {
 			return Promise.resolve(false);
 		}
 		const prefix = current.slice(0, sourceIndex + 1);
-		const existing = prefix.findIndex((entry) =>
-			encodePane(entry) === encodePane(pane)
+		const existing = prefix.findIndex(
+			(entry) => encodePane(entry) === encodePane(pane),
 		);
-		const target = existing >= 0
-			? prefix.slice(0, existing + 1)
-			: [...prefix, pane];
+		const target =
+			existing >= 0 ? prefix.slice(0, existing + 1) : [...prefix, pane];
 		return target.length <= MAX_PANES
 			? transition(target, "push")
 			: Promise.resolve(false);

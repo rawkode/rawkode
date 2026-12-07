@@ -27,12 +27,15 @@ export const reasonerDiagnostic = (
 ): ReasonerDiagnostic => ({
 	stage,
 	steps,
-	finishReason:
-		["stop", "length", "content-filter", "tool-calls", "error"].includes(
-				result.finishReason,
-			)
-			? result.finishReason as ReasonerDiagnostic["finishReason"]
-			: "other",
+	finishReason: [
+		"stop",
+		"length",
+		"content-filter",
+		"tool-calls",
+		"error",
+	].includes(result.finishReason)
+		? (result.finishReason as ReasonerDiagnostic["finishReason"])
+		: "other",
 	toolCalls: result.toolCalls.length,
 	textBytes: new TextEncoder().encode(result.text).byteLength,
 });

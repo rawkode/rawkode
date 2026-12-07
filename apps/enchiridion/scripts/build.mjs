@@ -12,23 +12,21 @@ const { WorkerBundle } = await import(
 	)
 );
 
-for (
-	const name of [
-		"integrations-oauth",
-		"integrations-google",
-		"integrations-github",
-		"integrations-agent",
-		"api",
-		"core-documents",
-		"core-entities",
-	]
-) {
+for (const name of [
+	"integrations-oauth",
+	"integrations-google",
+	"integrations-github",
+	"integrations-agent",
+	"api",
+	"core-documents",
+	"core-entities",
+]) {
 	const { workerSource } = await import(
 		name.startsWith("core-")
 			? `../core/${name.replace("core-", "")}/alchemy.ts`
 			: name === "api"
-			? "../api/alchemy.ts"
-			: `../integrations/${name.replace("integrations-", "")}/alchemy.ts`
+				? "../api/alchemy.ts"
+				: `../integrations/${name.replace("integrations-", "")}/alchemy.ts`
 	);
 	const output = await WorkerBundle.pipe(
 		Effect.flatMap((bundler) =>
@@ -38,7 +36,7 @@ for (
 				entry: { kind: "external" },
 				stack: { name: "enchiridion", stage: "build" },
 				extraOptions: undefined,
-			})
+			}),
 		),
 		Effect.provide(NodeServices.layer),
 		Effect.runPromise,

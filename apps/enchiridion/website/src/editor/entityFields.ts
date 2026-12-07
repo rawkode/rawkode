@@ -2,16 +2,14 @@ import type { EntityFieldDefinition, EntityValue } from "../lib/supertags.ts";
 
 const valueText = (value: EntityValue | undefined): string => {
 	if (!value) return "Not set";
-	for (
-		const candidate of [
-			value.text,
-			value.number,
-			value.boolean,
-			value.strings,
-			value.numbers,
-			value.booleans,
-		]
-	) {
+	for (const candidate of [
+		value.text,
+		value.number,
+		value.boolean,
+		value.strings,
+		value.numbers,
+		value.booleans,
+	]) {
 		if (candidate === null || candidate === undefined) continue;
 		const text = Array.isArray(candidate)
 			? candidate.join(", ")

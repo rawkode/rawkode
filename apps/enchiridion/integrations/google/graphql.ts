@@ -17,7 +17,8 @@ const read = async <T>(
 	using api = await context.env.GOOGLE_ADMIN.admin(context.identity.ownerId);
 	return await action(api);
 };
-const text = (value: unknown): string => typeof value === "string" ? value : "";
+const text = (value: unknown): string =>
+	typeof value === "string" ? value : "";
 const entries = (value: unknown): Record<string, unknown>[] =>
 	Array.isArray(value)
 		? value.filter((item) => item !== null && typeof item === "object")
@@ -30,14 +31,12 @@ const page = async (
 	collection: string,
 	map: (data: Record<string, unknown>) => Record<string, unknown>,
 ) => {
-	const result = await read(
-		context,
-		(api) =>
-			api.listRecords(
-				connection(source).id,
-				collection,
-				typeof args.after === "string" ? args.after : undefined,
-			),
+	const result = await read(context, (api) =>
+		api.listRecords(
+			connection(source).id,
+			collection,
+			typeof args.after === "string" ? args.after : undefined,
+		),
 	);
 	return {
 		records: result.records.map(({ id, data }) => ({
@@ -49,10 +48,8 @@ const page = async (
 	};
 };
 const accounts = (context: ApiContext) =>
-	requestMemo(
-		context,
-		"google.connections",
-		() => read(context, (api) => api.listConnections()),
+	requestMemo(context, "google.connections", () =>
+		read(context, (api) => api.listConnections()),
 	);
 
 const contact = (
@@ -63,9 +60,11 @@ const contact = (
 	connectionId,
 	id,
 	displayName: text(entries(data.names)[0]?.displayName),
-	emails: entries(data.emailAddresses).map((value) => text(value.value))
+	emails: entries(data.emailAddresses)
+		.map((value) => text(value.value))
 		.filter(Boolean),
-	phones: entries(data.phoneNumbers).map((value) => text(value.value))
+	phones: entries(data.phoneNumbers)
+		.map((value) => text(value.value))
 		.filter(Boolean),
 });
 
@@ -79,23 +78,30 @@ const event = (
 	id: text(value.id),
 	calendarId: calendarId ?? text(value.calendarId),
 	calendarName: calendarName ?? text(value.calendarName),
-	calendarColor: typeof value.calendarColor === "string" &&
-			value.calendarColor.length === 7 &&
-			/^#[0-9a-f]{6}$/i.test(value.calendarColor)
-		? value.calendarColor
-		: null,
+	calendarColor:
+		typeof value.calendarColor === "string" &&
+		value.calendarColor.length === 7 &&
+		/^#[0-9a-f]{6}$/i.test(value.calendarColor)
+			? value.calendarColor
+			: null,
 	summary: text(value.summary),
-	start: text((value.start as Record<string, unknown> | undefined)?.dateTime) ||
-		text((value.start as Record<string, unknown> | undefined)?.date) || null,
-	end: text((value.end as Record<string, unknown> | undefined)?.dateTime) ||
-		text((value.end as Record<string, unknown> | undefined)?.date) || null,
+	start:
+		text((value.start as Record<string, unknown> | undefined)?.dateTime) ||
+		text((value.start as Record<string, unknown> | undefined)?.date) ||
+		null,
+	end:
+		text((value.end as Record<string, unknown> | undefined)?.dateTime) ||
+		text((value.end as Record<string, unknown> | undefined)?.date) ||
+		null,
 	recurringEventId: text(value.recurringEventId) || null,
 	htmlLink: text(value.htmlLink) || null,
-	attendees: entries(value.attendees).map((attendee) => ({
-		email: text(attendee.email),
-		name: text(attendee.displayName) || text(attendee.email),
-		responseStatus: text(attendee.responseStatus) || null,
-	})).filter((attendee) => attendee.email),
+	attendees: entries(value.attendees)
+		.map((attendee) => ({
+			email: text(attendee.email),
+			name: text(attendee.displayName) || text(attendee.email),
+			responseStatus: text(attendee.responseStatus) || null,
+		}))
+		.filter((attendee) => attendee.email),
 });
 
 const normalizeQuery = (value: unknown): string =>
@@ -112,29 +118,29 @@ const todayEventResult = (
 		`google.today.events:${date}:${fromValue ?? ""}:${toValue ?? ""}`,
 		async () => {
 			const from = new Date(fromValue ?? `${date}T00:00:00.000Z`);
-			const to = new Date(toValue ?? (from.getTime() + 86_400_000));
+			const to = new Date(toValue ?? from.getTime() + 86_400_000);
 			const connections = await accounts(context);
 			const results = await Promise.allSettled(
 				connections.map(async (account) => {
-					const result = await read(
-						context,
-						(api) =>
-							api.upcoming(account.id, from.toISOString(), to.toISOString()),
+					const result = await read(context, (api) =>
+						api.upcoming(account.id, from.toISOString(), to.toISOString()),
 					);
 					return {
 						events: result.events.map((value) =>
-							event(account.id, value, value.calendarId, value.calendarName)
+							event(account.id, value, value.calendarId, value.calendarName),
 						),
 						partial: result.partial,
 					};
 				}),
 			);
 			return {
-				events: results.flatMap((result) =>
-					result.status === "fulfilled" ? result.value.events : []
-				).sort((left, right) => eventTimestamp(left) - eventTimestamp(right)),
-				partial: results.some((result) =>
-					result.status === "rejected" || result.value.partial
+				events: results
+					.flatMap((result) =>
+						result.status === "fulfilled" ? result.value.events : [],
+					)
+					.sort((left, right) => eventTimestamp(left) - eventTimestamp(right)),
+				partial: results.some(
+					(result) => result.status === "rejected" || result.value.partial,
 				),
 			};
 		},
@@ -178,9 +184,10 @@ export const todayTaggedPeople = async (context: ApiContext, date: string) => {
 		}
 		const object = value as Record<string, unknown>;
 		if (object.type === "entity") {
-			const entity = object.attrs && typeof object.attrs === "object"
-				? (object.attrs as Record<string, unknown>).entity
-				: undefined;
+			const entity =
+				object.attrs && typeof object.attrs === "object"
+					? (object.attrs as Record<string, unknown>).entity
+					: undefined;
 			if (entity && typeof entity === "object") {
 				const reference = entity as Record<string, unknown>;
 				if (reference.version === 1 && text(reference.entityId)) {
@@ -189,7 +196,8 @@ export const todayTaggedPeople = async (context: ApiContext, date: string) => {
 						label: text(reference.displayText) || text(reference.fallbackLabel),
 					});
 				} else if (
-					reference.provider === "google" && reference.kind === "person"
+					reference.provider === "google" &&
+					reference.kind === "person"
 				) {
 					const [connectionId, ...parts] = text(reference.id).split(":");
 					references.push({
@@ -210,12 +218,11 @@ export const todayTaggedPeople = async (context: ApiContext, date: string) => {
 		);
 		for (const reference of canonical) {
 			const sources = await entities.getEntitySources(reference.entityId);
-			for (
-				const source of sources.filter((candidate) =>
+			for (const source of sources.filter(
+				(candidate) =>
 					candidate.provider === "google" &&
-					candidate.resourceType === "contact"
-				)
-			) {
+					candidate.resourceType === "contact",
+			)) {
 				references.push({
 					connectionId: source.connectionId,
 					id: source.resourceId,
@@ -227,115 +234,114 @@ export const todayTaggedPeople = async (context: ApiContext, date: string) => {
 	return references;
 };
 
-const cachedPeople = (
-	context: ApiContext,
-	query: string,
-) =>
+const cachedPeople = (context: ApiContext, query: string) =>
 	requestMemo(context, `google.people:${query}`, async () => {
 		const connections = await accounts(context);
 		const searchAccount = async (account: Connection) => {
 			const records: ReturnType<typeof contact>[] = [];
 			let after: string | undefined;
 			for (let page = 0; page < 10; page++) {
-				const result = await read(
-					context,
-					(api) => api.listRecords(account.id, "contacts", after),
+				const result = await read(context, (api) =>
+					api.listRecords(account.id, "contacts", after),
 				);
 				records.push(
 					...result.records.map(({ id, data }) =>
-						contact(account.id, id, data)
+						contact(account.id, id, data),
 					),
 				);
-				const matches = records.filter((value) =>
-					!query ||
-					[value.displayName, ...value.emails].some((field) =>
-						field.toLocaleLowerCase().includes(query)
-					)
+				const matches = records.filter(
+					(value) =>
+						!query ||
+						[value.displayName, ...value.emails].some((field) =>
+							field.toLocaleLowerCase().includes(query),
+						),
 				);
 				if (!result.nextCursor || matches.length >= 20) {
 					return matches.slice(0, 20);
 				}
 				after = result.nextCursor;
 			}
-			return records.filter((value) =>
-				!query ||
-				[value.displayName, ...value.emails].some((field) =>
-					field.toLocaleLowerCase().includes(query)
+			return records
+				.filter(
+					(value) =>
+						!query ||
+						[value.displayName, ...value.emails].some((field) =>
+							field.toLocaleLowerCase().includes(query),
+						),
 				)
-			).slice(0, 20);
+				.slice(0, 20);
 		};
 		const results = await Promise.allSettled(connections.map(searchAccount));
-		return results.flatMap((result) =>
-			result.status === "fulfilled" ? result.value : []
-		).slice(0, 20);
+		return results
+			.flatMap((result) => (result.status === "fulfilled" ? result.value : []))
+			.slice(0, 20);
 	});
 
 const cachedEvents = (context: ApiContext, query: string) =>
-	requestMemo(
-		context,
-		`google.events:${query}`,
-		async () => {
-			const connections = await accounts(context);
-			const searchCalendar = async (
-				account: Connection,
-				calendar: { id: string; name: string },
-			) => {
-				const records: ReturnType<typeof event>[] = [];
-				let after: string | undefined;
-				for (let page = 0; page < 10; page++) {
-					const result = await read(
-						context,
-						(api) =>
-							api.listRecords(account.id, `events:${calendar.id}`, after),
-					);
-					records.push(
-						...result.records.map(({ data }) =>
-							event(account.id, data, calendar.id, calendar.name)
-						),
-					);
-					const matches = records.filter((value) =>
-						!query || value.summary.toLocaleLowerCase().includes(query)
-					);
-					if (!result.nextCursor || matches.length >= 20 || !query) {
-						return matches.slice(0, 20);
-					}
-					after = result.nextCursor;
-				}
-				return records.filter((value) =>
-					!query || value.summary.toLocaleLowerCase().includes(query)
-				).slice(0, 20);
-			};
-			const searchAccount = async (account: Connection) => {
-				const calendars = await read(
-					context,
-					(api) => api.listRecords(account.id, "calendars"),
+	requestMemo(context, `google.events:${query}`, async () => {
+		const connections = await accounts(context);
+		const searchCalendar = async (
+			account: Connection,
+			calendar: { id: string; name: string },
+		) => {
+			const records: ReturnType<typeof event>[] = [];
+			let after: string | undefined;
+			for (let page = 0; page < 10; page++) {
+				const result = await read(context, (api) =>
+					api.listRecords(account.id, `events:${calendar.id}`, after),
 				);
-				const accessible = calendars.records
-					.filter(({ data }) =>
-						["reader", "writer", "owner"].includes(text(data.accessRole))
-					)
-					.slice(0, 10);
-				const results = await Promise.allSettled(
-					accessible.map(({ id, data }) =>
-						searchCalendar(account, {
-							id,
-							name: text(data.summary) || id,
-						})
+				records.push(
+					...result.records.map(({ data }) =>
+						event(account.id, data, calendar.id, calendar.name),
 					),
 				);
-				return results.flatMap((result) =>
-					result.status === "fulfilled" ? result.value : []
+				const matches = records.filter(
+					(value) =>
+						!query || value.summary.toLocaleLowerCase().includes(query),
 				);
-			};
-			const results = await Promise.allSettled(connections.map(searchAccount));
-			const records = results.flatMap((result) =>
-				result.status === "fulfilled" ? result.value : []
+				if (!result.nextCursor || matches.length >= 20 || !query) {
+					return matches.slice(0, 20);
+				}
+				after = result.nextCursor;
+			}
+			return records
+				.filter(
+					(value) =>
+						!query || value.summary.toLocaleLowerCase().includes(query),
+				)
+				.slice(0, 20);
+		};
+		const searchAccount = async (account: Connection) => {
+			const calendars = await read(context, (api) =>
+				api.listRecords(account.id, "calendars"),
 			);
-			return records.filter((value) =>
-				!query || value.summary.toLocaleLowerCase().includes(query)
-			).slice(0, 20);
-		},
-	);
+			const accessible = calendars.records
+				.filter(({ data }) =>
+					["reader", "writer", "owner"].includes(text(data.accessRole)),
+				)
+				.slice(0, 10);
+			const results = await Promise.allSettled(
+				accessible.map(({ id, data }) =>
+					searchCalendar(account, {
+						id,
+						name: text(data.summary) || id,
+					}),
+				),
+			);
+			return results.flatMap((result) =>
+				result.status === "fulfilled" ? result.value : [],
+			);
+		};
+		const results = await Promise.allSettled(connections.map(searchAccount));
+		const records = results.flatMap((result) =>
+			result.status === "fulfilled" ? result.value : [],
+		);
+		return records
+			.filter(
+				(value) => !query || value.summary.toLocaleLowerCase().includes(query),
+			)
+			.slice(0, 20);
+	});
 
 const todayPeople = (
 	context: ApiContext,
@@ -355,7 +361,7 @@ const todayPeople = (
 					displayName: attendee.name,
 					emails: [attendee.email],
 					phones: [],
-				}))
+				})),
 			);
 			const tagged = await todayTaggedPeople(context, date);
 			return [
@@ -367,11 +373,13 @@ const todayPeople = (
 					emails: value.meta ? [value.meta] : [],
 					phones: [],
 				})),
-			].filter((value, index, all) =>
-				all.findIndex((candidate) =>
-					candidate.connectionId === value.connectionId &&
-					candidate.id === value.id
-				) === index
+			].filter(
+				(value, index, all) =>
+					all.findIndex(
+						(candidate) =>
+							candidate.connectionId === value.connectionId &&
+							candidate.id === value.id,
+					) === index,
 			);
 		},
 	);
@@ -397,30 +405,24 @@ export const googleGraphql: IntegrationSchema = {
 		"User.googleAccounts": (_source, _args, context) => accounts(context),
 		"User.googleAccount": async (_source, args, context) =>
 			(await accounts(context)).find((row) => row.id === args.connectionId) ??
-				null,
+			null,
 		"GoogleAccount.contacts": (source, args, context) =>
 			page(source, args, context, "contacts", (data) => ({
 				displayName: text(entries(data.names)[0]?.displayName),
-				emails: entries(data.emailAddresses).map((value) => text(value.value))
+				emails: entries(data.emailAddresses)
+					.map((value) => text(value.value))
 					.filter(Boolean),
-				phones: entries(data.phoneNumbers).map((value) => text(value.value))
+				phones: entries(data.phoneNumbers)
+					.map((value) => text(value.value))
 					.filter(Boolean),
 			})),
 		"GoogleAccount.calendars": (source, args, context) =>
-			page(
-				source,
-				args,
-				context,
-				"calendars",
-				(data) => ({ summary: text(data.summary) }),
-			),
+			page(source, args, context, "calendars", (data) => ({
+				summary: text(data.summary),
+			})),
 		"GoogleAccount.events": (source, args, context) =>
-			page(
-				source,
-				args,
-				context,
-				`events:${String(args.calendarId)}`,
-				(data) => event(connection(source).id, data),
+			page(source, args, context, `events:${String(args.calendarId)}`, (data) =>
+				event(connection(source).id, data),
 			),
 		"User.googlePeople": (_source, args, context) =>
 			cachedPeople(context, normalizeQuery(args.query)),

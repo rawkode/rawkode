@@ -64,12 +64,14 @@ export const createVoiceReservations = (
 	clock: () => number = Date.now,
 ) => {
 	if (
-		!ownerID || ownerID.length > 256 ||
+		!ownerID ||
+		ownerID.length > 256 ||
 		policy.maximumRecords > 128 ||
-		Object.values(policy).some((value) =>
-			!Number.isSafeInteger(value) || value < 1
+		Object.values(policy).some(
+			(value) => !Number.isSafeInteger(value) || value < 1,
 		)
-	) throw new Error("Invalid voice policy");
+	)
+		throw new Error("Invalid voice policy");
 	const transact = <T>(
 		action: (
 			ledger: Ledger,
@@ -79,7 +81,7 @@ export const createVoiceReservations = (
 	) =>
 		storage.transaction(async (transaction) => {
 			const now = clock();
-			const ledger = await transaction.get<Ledger>(key) ?? {
+			const ledger = (await transaction.get<Ledger>(key)) ?? {
 				version: 1,
 				ownerID,
 				enabled: false,
@@ -118,37 +120,42 @@ export const createVoiceReservations = (
 				identity.ownerId !== ownerID ||
 				!/^[a-zA-Z0-9_-]{16,80}$/.test(requestID) ||
 				!["iphone", "carplay", "mac"].includes(device)
-			) return null;
+			)
+				return null;
 			const nonce = crypto.randomUUID();
 			const admitted = await transact(async (ledger, now, transaction) => {
 				if (await transaction.get(`voice-closed:${requestID}`)) return false;
 				// Move prior-day closed receipts out of the bounded hot ledger without
 				// forgetting request IDs. Same-day rows retain daily-attempt accounting.
-				const archived = ledger.reservations.filter((row) =>
-					row.state === "closed" && utcDay(row.createdAt) !== utcDay(now)
+				const archived = ledger.reservations.filter(
+					(row) =>
+						row.state === "closed" && utcDay(row.createdAt) !== utcDay(now),
 				);
 				for (const row of archived) {
 					await transaction.put(`voice-closed:${row.requestID}`, row);
 				}
-				ledger.reservations = ledger.reservations.filter((row) =>
-					!archived.includes(row)
+				ledger.reservations = ledger.reservations.filter(
+					(row) => !archived.includes(row),
 				);
 				if (archived.some((row) => row.requestID === requestID)) return false;
 				if (
-					!ledger.enabled || ledger.reservations.some((row) =>
-						row.requestID === requestID
-					) ||
+					!ledger.enabled ||
+					ledger.reservations.some((row) => row.requestID === requestID) ||
 					ledger.reservations.length >= policy.maximumRecords ||
-					ledger.reservations.filter((row) =>
+					ledger.reservations.filter(
+						(row) =>
 							row.state !== "closed" &&
-							!(row.state === "unknown" && !row.sessionID &&
-								row.recoveredAt !== undefined)
-						).length >=
-						policy.maximumConcurrent ||
-					ledger.reservations.filter((row) =>
-							utcDay(row.createdAt) === utcDay(now)
-						).length >= policy.maximumDailyAttempts
-				) return false;
+							!(
+								row.state === "unknown" &&
+								!row.sessionID &&
+								row.recoveredAt !== undefined
+							),
+					).length >= policy.maximumConcurrent ||
+					ledger.reservations.filter(
+						(row) => utcDay(row.createdAt) === utcDay(now),
+					).length >= policy.maximumDailyAttempts
+				)
+					return false;
 				ledger.reservations.push({
 					requestID,
 					device,
@@ -164,11 +171,14 @@ export const createVoiceReservations = (
 			return {
 				isCurrent: () =>
 					transact((ledger, now) => {
-						const row = ledger.reservations.find((candidate) =>
-							candidate.requestID === requestID && candidate.nonce === nonce
+						const row = ledger.reservations.find(
+							(candidate) =>
+								candidate.requestID === requestID && candidate.nonce === nonce,
 						);
 						return Boolean(
-							ledger.enabled && row && row.recoveredAt === undefined &&
+							ledger.enabled &&
+								row &&
+								row.recoveredAt === undefined &&
 								row.grantVersion === ledger.grantVersion &&
 								(row.state === "reserved" || row.state === "created") &&
 								row.leaseExpiresAt > now,
@@ -176,8 +186,9 @@ export const createVoiceReservations = (
 					}),
 				record: (outcome: SessionOutcome) =>
 					transact(async (ledger, now, transaction) => {
-						let row = ledger.reservations.find((candidate) =>
-							candidate.requestID === requestID && candidate.nonce === nonce
+						let row = ledger.reservations.find(
+							(candidate) =>
+								candidate.requestID === requestID && candidate.nonce === nonce,
 						);
 						if (!row) {
 							const archived = await transaction.get<Reservation>(
@@ -186,10 +197,9 @@ export const createVoiceReservations = (
 							if (archived?.nonce === nonce) {
 								if (
 									archived.sessionID ===
-										(outcome.state === "created"
-											? outcome.sessionID
-											: undefined)
-								) return;
+									(outcome.state === "created" ? outcome.sessionID : undefined)
+								)
+									return;
 								row = archived;
 								ledger.reservations.push(row);
 							}
@@ -197,12 +207,13 @@ export const createVoiceReservations = (
 						}
 						if (outcome.state === "created") {
 							if (
-								!outcome.sessionID || outcome.sessionID.length > 256 ||
+								!outcome.sessionID ||
+								outcome.sessionID.length > 256 ||
 								(row.sessionID && row.sessionID !== outcome.sessionID)
-							) throw new Error("Conflicting voice receipt");
-							if (
-								row.state === "closed" && row.sessionID === outcome.sessionID
-							) return;
+							)
+								throw new Error("Conflicting voice receipt");
+							if (row.state === "closed" && row.sessionID === outcome.sessionID)
+								return;
 							// A late provider response supersedes an earlier no-session
 							// reconciliation. Never discard its known identifier.
 							delete row.closedAt;
@@ -227,16 +238,21 @@ export const createVoiceReservations = (
 			acknowledgeUnconfirmedSession: boolean,
 		): Promise<boolean> => {
 			if (
-				identity.ownerId !== ownerID || acknowledgeUnconfirmedSession !== true
-			) return Promise.resolve(false);
+				identity.ownerId !== ownerID ||
+				acknowledgeUnconfirmedSession !== true
+			)
+				return Promise.resolve(false);
 			return transact((ledger, now) => {
-				const row = ledger.reservations.find((row) =>
-					row.requestID === requestID
+				const row = ledger.reservations.find(
+					(row) => row.requestID === requestID,
 				);
 				if (
-					!row || row.state !== "unknown" || row.sessionID ||
+					!row ||
+					row.state !== "unknown" ||
+					row.sessionID ||
 					row.leaseExpiresAt > now
-				) return false;
+				)
+					return false;
 				row.recoveredAt ??= now;
 				return true;
 			});
@@ -246,19 +262,20 @@ export const createVoiceReservations = (
 		 * require independently verified no-session evidence before release. */
 		reconcile: (
 			requestID: string,
-			evidence: { state: "closed"; sessionID: string } | {
-				state: "notCreated";
-			},
+			evidence:
+				| { state: "closed"; sessionID: string }
+				| {
+						state: "notCreated";
+				  },
 		): Promise<void> =>
 			transact((ledger, now) => {
-				const row = ledger.reservations.find((candidate) =>
-					candidate.requestID === requestID
+				const row = ledger.reservations.find(
+					(candidate) => candidate.requestID === requestID,
 				);
 				if (!row) throw new Error("Unknown voice reservation");
 				if (evidence.state === "closed") {
-					if (
-						!row.sessionID || row.sessionID !== evidence.sessionID
-					) throw new Error("Session receipt mismatch");
+					if (!row.sessionID || row.sessionID !== evidence.sessionID)
+						throw new Error("Session receipt mismatch");
 				} else if (row.sessionID || row.state === "reserved") {
 					throw new Error("Cannot release an active or known session");
 				}
@@ -267,13 +284,16 @@ export const createVoiceReservations = (
 			}),
 		/** Ongoing authorization is independent of the short creation lease. */
 		isSessionActive: (sessionID: string): Promise<boolean> =>
-			transact((ledger) =>
-				ledger.enabled &&
-				ledger.reservations.some((row) =>
-					row.sessionID === sessionID && row.state === "created" &&
-					row.recoveredAt === undefined &&
-					row.grantVersion === ledger.grantVersion
-				)
+			transact(
+				(ledger) =>
+					ledger.enabled &&
+					ledger.reservations.some(
+						(row) =>
+							row.sessionID === sessionID &&
+							row.state === "created" &&
+							row.recoveredAt === undefined &&
+							row.grantVersion === ledger.grantVersion,
+					),
 			),
 		/** Owner-scoped reconciliation view: never includes nonce, tokens or SDP. */
 		receipts: (): Promise<VoiceReceipt[]> =>

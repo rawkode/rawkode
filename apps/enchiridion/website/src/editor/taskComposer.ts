@@ -28,8 +28,11 @@ export const taskReference = (
 });
 /** One dialog owns one immutable request identity, including after a lost reply. */
 export const createTaskComposer = (
-	options: { requestId?: string; fetch?: typeof fetch; timeoutMs?: number } =
-		{},
+	options: {
+		requestId?: string;
+		fetch?: typeof fetch;
+		timeoutMs?: number;
+	} = {},
 ) => {
 	const requestId = options.requestId ?? crypto.randomUUID();
 	let submitted: CreateTaskInput | undefined;

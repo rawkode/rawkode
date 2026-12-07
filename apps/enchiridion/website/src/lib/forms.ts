@@ -1,8 +1,8 @@
 export const readForm = async (request: Request): Promise<URLSearchParams> => {
 	if (
-		!request.headers.get("Content-Type")?.startsWith(
-			"application/x-www-form-urlencoded",
-		)
+		!request.headers
+			.get("Content-Type")
+			?.startsWith("application/x-www-form-urlencoded")
 	) {
 		throw new Error("Invalid form encoding");
 	}

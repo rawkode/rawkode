@@ -53,20 +53,23 @@ const localRuntime = (directory) =>
 		Layer.provide(Internet.InternetLive),
 		Layer.provideMerge(layerRegistry()),
 		Layer.provide(PathsLive),
-		Layer.provide(Layer.succeed(
-			Docker,
-			new Proxy({}, {
-				get: () => {
-					throw new Error("Containers are outside this smoke test");
-				},
-			}),
-		)),
+		Layer.provide(
+			Layer.succeed(
+				Docker,
+				new Proxy(
+					{},
+					{
+						get: () => {
+							throw new Error("Containers are outside this smoke test");
+						},
+					},
+				),
+			),
+		),
 		Layer.provide(WorkerdLive),
 	);
 const { D1, Text, Service, DurableObjectNamespace, SecretsStore } =
-	await runtimeImport(
-		"core/bindings",
-	);
+	await runtimeImport("core/bindings");
 const temporary = await mkdtemp(join(tmpdir(), "enchiridion-smoke-"));
 // Isolate the local service registry; this test never discovers running user Workers.
 for (const kind of ["CACHE", "CONFIG", "DATA", "STATE"]) {
@@ -103,41 +106,49 @@ const provider = createServer((request, response) => {
 			providerState.release = undefined;
 			providerState.hold = false;
 		}
-		response.writeHead(200, { "Content-Type": "application/json" }).end(
-			JSON.stringify({ pending: Boolean(providerState.release) }),
-		);
+		response
+			.writeHead(200, { "Content-Type": "application/json" })
+			.end(JSON.stringify({ pending: Boolean(providerState.release) }));
 		return;
 	}
-	const body = path === "/v1/people/me/connections"
-		? {
-			connections: [{
-				resourceName: "people/contact",
-				names: [{ displayName: "Smoke Contact" }],
-			}],
-			nextSyncToken: "contacts-cursor",
-		}
-		: path === "/calendar/v3/users/me/calendarList"
-		? {
-			items: [{
-				id: "primary",
-				summary: "Smoke Calendar",
-				accessRole: "owner",
-			}],
-			nextSyncToken: "calendars-cursor",
-		}
-		: path === "/calendar/v3/calendars/primary/events"
-		? {
-			items: [{
-				id: "event",
-				summary: "Smoke Event",
-				start: { dateTime: "2026-09-10T12:00:00Z" },
-				end: { dateTime: "2026-09-10T13:00:00Z" },
-			}],
-			nextSyncToken: "events-cursor",
-		}
-		: null;
+	const body =
+		path === "/v1/people/me/connections"
+			? {
+					connections: [
+						{
+							resourceName: "people/contact",
+							names: [{ displayName: "Smoke Contact" }],
+						},
+					],
+					nextSyncToken: "contacts-cursor",
+				}
+			: path === "/calendar/v3/users/me/calendarList"
+				? {
+						items: [
+							{
+								id: "primary",
+								summary: "Smoke Calendar",
+								accessRole: "owner",
+							},
+						],
+						nextSyncToken: "calendars-cursor",
+					}
+				: path === "/calendar/v3/calendars/primary/events"
+					? {
+							items: [
+								{
+									id: "event",
+									summary: "Smoke Event",
+									start: { dateTime: "2026-09-10T12:00:00Z" },
+									end: { dateTime: "2026-09-10T13:00:00Z" },
+								},
+							],
+							nextSyncToken: "events-cursor",
+						}
+					: null;
 	const send = () =>
-		response.writeHead(body ? 200 : 404, { "Content-Type": "application/json" })
+		response
+			.writeHead(body ? 200 : 404, { "Content-Type": "application/json" })
 			.end(JSON.stringify(body));
 	if (providerState.hold && path === "/v1/people/me/connections") {
 		providerState.release = send;
@@ -160,10 +171,12 @@ const oauthBinding = () =>
 	});
 const modules = async (name) =>
 	Promise.all(
-		(await readdir(resolve("dist", name), {
-			recursive: true,
-			withFileTypes: true,
-		}))
+		(
+			await readdir(resolve("dist", name), {
+				recursive: true,
+				withFileTypes: true,
+			})
+		)
 			.filter((entry) => entry.isFile() && /\.(js|sql)$/.test(entry.name))
 			.map(async (entry) => {
 				const path = join(entry.parentPath, entry.name);
@@ -188,23 +201,27 @@ const compatibility = async (name) => {
 };
 const worker = async (name, bindings, extra = {}) => ({
 	name,
-	...await compatibility(name),
+	...(await compatibility(name)),
 	modules: await modules(name),
 	bindings,
 	...extra,
 });
 const { privateKey, publicKey } = await generateKeyPair("RS256");
 const jwks = {
-	keys: [{ ...await exportJWK(publicKey), kid: "api-smoke", alg: "RS256" }],
+	keys: [{ ...(await exportJWK(publicKey)), kid: "api-smoke", alg: "RS256" }],
 };
 const accessToken = (subject) =>
-	new SignJWT({ email: "david@rawkode.academy" }).setProtectedHeader({
-		alg: "RS256",
-		kid: "api-smoke",
-	}).setSubject(subject).setIssuer("https://test.cloudflareaccess.com")
-		.setAudience("api-smoke").setIssuedAt().setExpirationTime("1h").sign(
-			privateKey,
-		);
+	new SignJWT({ email: "david@rawkode.academy" })
+		.setProtectedHeader({
+			alg: "RS256",
+			kid: "api-smoke",
+		})
+		.setSubject(subject)
+		.setIssuer("https://test.cloudflareaccess.com")
+		.setAudience("api-smoke")
+		.setIssuedAt()
+		.setExpirationTime("1h")
+		.sign(privateKey);
 const apiBindings = [
 	...textBindings({
 		WEBSITE_ORIGIN: "http://localhost:4321",
@@ -225,9 +242,9 @@ const apiBindings = [
 ];
 const apiWrapper = `import api from './api.js';
 const nativeFetch = globalThis.fetch;
-globalThis.fetch = (input, init) => String(input) === 'https://test.cloudflareaccess.com/cdn-cgi/access/certs' ? Promise.resolve(Response.json(${
-	JSON.stringify(jwks)
-})) : nativeFetch(input, init);
+globalThis.fetch = (input, init) => String(input) === 'https://test.cloudflareaccess.com/cdn-cgi/access/certs' ? Promise.resolve(Response.json(${JSON.stringify(
+	jwks,
+)})) : nativeFetch(input, init);
 export default api;`;
 const configs = [
 	await worker("integrations-oauth", [
@@ -241,27 +258,33 @@ const configs = [
 		secretBinding("GOOGLE_SERVICE_CREDENTIAL", "google"),
 		secretBinding("GITHUB_SERVICE_CREDENTIAL", "github"),
 	]),
-	await worker("integrations-google", [
-		...textBindings({ LOCAL_PROVIDER_ORIGIN: providerOrigin }),
-		oauthBinding(),
-		secretBinding("OAUTH_SERVICE_CREDENTIAL", "google"),
-		DurableObjectNamespace.local({
-			binding: "GOOGLE_ACCOUNTS",
-			className: "GoogleAccount",
-		}),
-	], { durableObjectNamespaces: [{ className: "GoogleAccount", sql: true }] }),
+	await worker(
+		"integrations-google",
+		[
+			...textBindings({ LOCAL_PROVIDER_ORIGIN: providerOrigin }),
+			oauthBinding(),
+			secretBinding("OAUTH_SERVICE_CREDENTIAL", "google"),
+			DurableObjectNamespace.local({
+				binding: "GOOGLE_ACCOUNTS",
+				className: "GoogleAccount",
+			}),
+		],
+		{ durableObjectNamespaces: [{ className: "GoogleAccount", sql: true }] },
+	),
 	await worker("integrations-github", [
 		oauthBinding(),
 		secretBinding("OAUTH_SERVICE_CREDENTIAL", "github"),
 	]),
 	{
 		name: "enchiridion-smoke-gateway",
-		...await compatibility("integrations-oauth"),
-		modules: [{
-			name: "index.js",
-			type: "ESModule",
-			content: await readFile("test/runtime/gateway.mjs", "utf8"),
-		}],
+		...(await compatibility("integrations-oauth")),
+		modules: [
+			{
+				name: "index.js",
+				type: "ESModule",
+				content: await readFile("test/runtime/gateway.mjs", "utf8"),
+			},
+		],
 		bindings: [
 			SecretsStore.admin({
 				binding: "SECRET_STORE",
@@ -303,12 +326,15 @@ const configs = [
 	},
 	{
 		name: "enchiridion-api",
-		...await compatibility("integrations-google"),
-		modules: [{ name: "index.js", type: "ESModule", content: apiWrapper }, {
-			name: "api.js",
-			type: "ESModule",
-			content: await readFile(resolve("dist/api/index.js"), "utf8"),
-		}],
+		...(await compatibility("integrations-google")),
+		modules: [
+			{ name: "index.js", type: "ESModule", content: apiWrapper },
+			{
+				name: "api.js",
+				type: "ESModule",
+				content: await readFile(resolve("dist/api/index.js"), "utf8"),
+			},
+		],
 		bindings: apiBindings,
 	},
 ];
@@ -373,19 +399,17 @@ const applyMigrations = async (gateway, worker, database) => {
 };
 const exercise = async (urls) => {
 	await applyMigrations(urls[3], "integrations-oauth", "oauth");
-	for (
-		const [index, name] of [
-			"integrations-oauth",
-			"integrations-google",
-			"integrations-github",
-		].entries()
-	) {
+	for (const [index, name] of [
+		"integrations-oauth",
+		"integrations-google",
+		"integrations-github",
+	].entries()) {
 		const response = await fetch(new URL("/health", urls[index]));
 		assert.equal(response.status, 200);
 		assert.deepEqual(await response.json(), { service: name, status: "ok" });
 		const privateRoute = await fetch(new URL("/rpc", urls[index]), {
 			method: "POST",
-			headers: { "X-E2-Owner": "alice", "Connection": "close" },
+			headers: { "X-E2-Owner": "alice", Connection: "close" },
 		});
 		assert.equal(
 			privateRoute.status,
@@ -404,7 +428,7 @@ const exercise = async (urls) => {
 try {
 	await Runtime.pipe(
 		Effect.flatMap((runtime) =>
-			Effect.forEach(configs, (config) => runtime.start(config))
+			Effect.forEach(configs, (config) => runtime.start(config)),
 		),
 		Effect.flatMap((urls) => Effect.promise(() => exercise(urls))),
 		Effect.scoped,

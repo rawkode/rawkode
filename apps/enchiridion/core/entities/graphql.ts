@@ -27,11 +27,7 @@ const boundedString = (value: unknown, name: string, max: number): string => {
 	}
 	return value.trim();
 };
-const boundedList = (
-	value: unknown,
-	name: string,
-	max: number,
-): unknown[] => {
+const boundedList = (value: unknown, name: string, max: number): unknown[] => {
 	if (!Array.isArray(value) || value.length > max) {
 		throw new Error(`Invalid ${name}`);
 	}
@@ -39,7 +35,7 @@ const boundedList = (
 };
 const strings = (value: unknown, name: string, max = 64): string[] =>
 	boundedList(value ?? [], name, max).map((entry) =>
-		boundedString(entry, name, 2_000)
+		boundedString(entry, name, 2_000),
 	);
 
 type ValueInput = {
@@ -56,8 +52,14 @@ const rawValue = (value: unknown): FieldValue => {
 		throw new Error("Invalid entity field value");
 	}
 	const input = value as ValueInput;
-	const arms = ["text", "number", "boolean", "strings", "numbers", "booleans"]
-		.filter((key) => (input as Record<string, unknown>)[key] !== undefined);
+	const arms = [
+		"text",
+		"number",
+		"boolean",
+		"strings",
+		"numbers",
+		"booleans",
+	].filter((key) => (input as Record<string, unknown>)[key] !== undefined);
 	if (arms.length !== 1) {
 		throw new Error("Entity values require exactly one value");
 	}
@@ -83,7 +85,8 @@ const rawValue = (value: unknown): FieldValue => {
 	if (arm === "numbers") {
 		if (
 			!items.every((item) => typeof item === "number" && Number.isFinite(item))
-		) throw new Error("Invalid numeric values");
+		)
+			throw new Error("Invalid numeric values");
 		return items as number[];
 	}
 	if (!items.every((item) => typeof item === "boolean")) {
@@ -142,8 +145,11 @@ const provenance = (
 });
 const input = (args: Record<string, unknown>): Record<string, unknown> => {
 	if (
-		!args.input || typeof args.input !== "object" || Array.isArray(args.input)
-	) throw new Error("Invalid input");
+		!args.input ||
+		typeof args.input !== "object" ||
+		Array.isArray(args.input)
+	)
+		throw new Error("Invalid input");
 	return args.input as Record<string, unknown>;
 };
 
@@ -214,15 +220,12 @@ export const entitiesGraphql: IntegrationSchema = {
 		"User.supertag": (_source, args, context) =>
 			read(context, (api) => api.getTag(boundedString(args.id, "tag ID", 200))),
 		"User.supertagArchiveImpact": (_source, args, context) =>
-			read(
-				context,
-				(api) => api.getTagArchiveImpact(boundedString(args.id, "tag ID", 200)),
+			read(context, (api) =>
+				api.getTagArchiveImpact(boundedString(args.id, "tag ID", 200)),
 			),
 		"User.entityFieldArchiveImpact": (_source, args, context) =>
-			read(
-				context,
-				(api) =>
-					api.getFieldArchiveImpact(boundedString(args.id, "field ID", 200)),
+			read(context, (api) =>
+				api.getFieldArchiveImpact(boundedString(args.id, "field ID", 200)),
 			),
 		"EntityFieldDefinition.defaultValue": (source) => {
 			const field = source as { id: string; defaultValue?: FieldValue };
@@ -232,24 +235,22 @@ export const entitiesGraphql: IntegrationSchema = {
 		},
 		"EntityFieldDefinition.originTagId": (source) =>
 			(source as { originTagId?: string; tagId: string }).originTagId ??
-				(source as { tagId: string }).tagId,
+			(source as { tagId: string }).tagId,
 		"EntityFieldDefinition.inherited": (source) =>
 			(source as { inherited?: boolean }).inherited ?? false,
 		"User.entities": (_source, args, context) =>
 			read(context, (api) =>
-				api.searchEntities(
-					String(args.query ?? ""),
-					{
-						rootId: args.rootId === null || args.rootId === undefined
+				api.searchEntities(String(args.query ?? ""), {
+					rootId:
+						args.rootId === null || args.rootId === undefined
 							? undefined
-							: String(args.rootId) as never,
-						limit: args.limit === undefined ? undefined : Number(args.limit),
-					},
-				)),
+							: (String(args.rootId) as never),
+					limit: args.limit === undefined ? undefined : Number(args.limit),
+				}),
+			),
 		"User.entity": async (_source, args, context) => {
-			const result = await read(
-				context,
-				(api) => api.getEntity(String(args.id)),
+			const result = await read(context, (api) =>
+				api.getEntity(String(args.id)),
 			);
 			return result ? entity(result) : null;
 		},
@@ -266,7 +267,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:create-user-tag",
 						"Authenticated user created a Supertag.",
 					),
-				));
+				),
+			);
 		},
 		"Mutation.renameUserTag": (_source, args, context) => {
 			const value = input(args);
@@ -280,7 +282,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:rename-user-tag",
 						"Authenticated user renamed a Supertag.",
 					),
-				));
+				),
+			);
 		},
 		"Mutation.archiveUserTag": (_source, args, context) => {
 			const value = input(args);
@@ -293,7 +296,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:archive-user-tag",
 						"Authenticated user archived an unused Supertag.",
 					),
-				));
+				),
+			);
 		},
 		"Mutation.defineEntityField": (_source, args, context) => {
 			const value = input(args),
@@ -312,17 +316,15 @@ export const entitiesGraphql: IntegrationSchema = {
 			if (value.defaultValue) {
 				definition.defaultValue = rawValue(value.defaultValue);
 			}
-			return read(
-				context,
-				(api) =>
-					api.defineField(
-						definition,
-						provenance(
-							context,
-							"graphql:define-entity-field",
-							"Authenticated user defined a Supertag field.",
-						),
+			return read(context, (api) =>
+				api.defineField(
+					definition,
+					provenance(
+						context,
+						"graphql:define-entity-field",
+						"Authenticated user defined a Supertag field.",
 					),
+				),
 			);
 		},
 		"Mutation.archiveEntityField": (_source, args, context) => {
@@ -337,7 +339,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:archive-entity-field",
 						"Authenticated user archived a Supertag field after reviewing its impact.",
 					),
-				));
+				),
+			);
 		},
 		"Mutation.createEntity": async (_source, args, context) => {
 			const value = input(args);
@@ -354,7 +357,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:create-entity",
 						"Authenticated user created an entity.",
 					),
-				));
+				),
+			);
 			return entity(result);
 		},
 		"Mutation.setEntityValues": async (_source, args, context) => {
@@ -370,7 +374,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:set-entity-values",
 						"Authenticated user updated entity field values.",
 					),
-				));
+				),
+			);
 			return mutationResult(result);
 		},
 		"Mutation.setEntityPreferredSource": async (_source, args, context) => {
@@ -408,7 +413,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:set-entity-source",
 						"Authenticated user changed entity source precedence.",
 					),
-				));
+				),
+			);
 			return mutationResult(result);
 		},
 		"Mutation.mergeEntities": async (_source, args, context) => {
@@ -424,7 +430,8 @@ export const entitiesGraphql: IntegrationSchema = {
 						"graphql:merge-entities",
 						"Authenticated user merged duplicate entities.",
 					),
-				));
+				),
+			);
 			return mutationResult(result);
 		},
 	},

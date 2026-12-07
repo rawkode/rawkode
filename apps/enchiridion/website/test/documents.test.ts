@@ -1,4 +1,4 @@
-import { expect } from "expect";
+import { expect, test } from "bun:test";
 import { parseNote } from "@enchiridion/documents/note";
 import {
 	createDocumentSaver,
@@ -27,11 +27,11 @@ const saved = (revision: number) =>
 		},
 	});
 
-Deno.test("today ID uses the local calendar date", () => {
+test("today ID uses the local calendar date", () => {
 	expect(todayDocumentId(new Date(2026, 0, 2, 0, 5))).toBe("daily:2026-01-02");
 });
 
-Deno.test("event document IDs include the calendar and remain bounded for opaque IDs", () => {
+test("event document IDs include the calendar and remain bounded for opaque IDs", () => {
 	const calendar = "calendar-a";
 	const series = "x".repeat(1_024);
 	const event = "x".repeat(1_024);
@@ -60,7 +60,7 @@ Deno.test("event document IDs include the calendar and remain bounded for opaque
 	);
 });
 
-Deno.test("opening a blank daily note does not create it; edits serialize against the returned revision", async () => {
+test("opening a blank daily note does not create it; edits serialize against the returned revision", async () => {
 	const requests: { note: unknown; expectedRevision: number | null }[] = [];
 	let finish!: (response: Response) => void;
 	const saver = createDocumentSaver({
@@ -72,8 +72,8 @@ Deno.test("opening a blank daily note does not create it; edits serialize agains
 			requests.push(JSON.parse(String(init?.body)));
 			return requests.length === 1
 				? new Promise((resolve) => {
-					finish = resolve;
-				})
+						finish = resolve;
+					})
 				: Promise.resolve(saved(2));
 		},
 	});
@@ -96,7 +96,7 @@ Deno.test("opening a blank daily note does not create it; edits serialize agains
 	saver.dispose();
 });
 
-Deno.test("conflicting saves retain edits and cannot automatically overwrite another tab", async () => {
+test("conflicting saves retain edits and cannot automatically overwrite another tab", async () => {
 	let calls = 0;
 	const states: SaveState[] = [];
 	const saver = createDocumentSaver({
@@ -120,7 +120,7 @@ Deno.test("conflicting saves retain edits and cannot automatically overwrite ano
 	saver.dispose();
 });
 
-Deno.test("failed saves retain the latest edit for explicit retry", async () => {
+test("failed saves retain the latest edit for explicit retry", async () => {
 	let calls = 0;
 	const requests: unknown[] = [];
 	const saver = createDocumentSaver({
@@ -148,7 +148,7 @@ Deno.test("failed saves retain the latest edit for explicit retry", async () => 
 	saver.dispose();
 });
 
-Deno.test("explicit flush saves immediately and waits for edits queued during the write", async () => {
+test("explicit flush saves immediately and waits for edits queued during the write", async () => {
 	const requests: { note: unknown; expectedRevision: number | null }[] = [];
 	let finish!: (response: Response) => void;
 	const saver = createDocumentSaver({
@@ -160,8 +160,8 @@ Deno.test("explicit flush saves immediately and waits for edits queued during th
 			requests.push(JSON.parse(String(init?.body)));
 			return requests.length === 1
 				? new Promise((resolve) => {
-					finish = resolve;
-				})
+						finish = resolve;
+					})
 				: Promise.resolve(saved(2));
 		},
 	});
@@ -181,13 +181,11 @@ Deno.test("explicit flush saves immediately and waits for edits queued during th
 	saver.dispose();
 });
 
-Deno.test("explicit flush blocks transitions after an error or conflict", async () => {
-	for (
-		const response of [
-			() => Promise.reject(new Error("offline")),
-			() => Promise.resolve(new Response(null, { status: 409 })),
-		]
-	) {
+test("explicit flush blocks transitions after an error or conflict", async () => {
+	for (const response of [
+		() => Promise.reject(new Error("offline")),
+		() => Promise.resolve(new Response(null, { status: 409 })),
+	]) {
 		const saver = createDocumentSaver({
 			id: "daily:2026-09-10",
 			revision: 1,

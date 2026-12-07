@@ -20,4 +20,5 @@ export default () =>
 					className: "Entities",
 				}),
 			},
-		}));
+		}),
+	);

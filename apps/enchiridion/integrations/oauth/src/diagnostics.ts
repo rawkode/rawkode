@@ -56,13 +56,16 @@ export const failureDetails = (
 	responseStatus?: number,
 ): Record<string, unknown> => {
 	const details: Record<string, unknown> = {
-		type: error instanceof Error && errorTypes.has(error.name)
-			? error.name
-			: "UnknownError",
+		type:
+			error instanceof Error && errorTypes.has(error.name)
+				? error.name
+				: "UnknownError",
 	};
 	if (
-		error instanceof Error && "code" in error &&
-		typeof error.code === "string" && errorCodes.has(error.code)
+		error instanceof Error &&
+		"code" in error &&
+		typeof error.code === "string" &&
+		errorCodes.has(error.code)
 	) {
 		details.code = error.code;
 	}
@@ -74,7 +77,8 @@ export const failureDetails = (
 		if (error instanceof oauth.ResponseBodyError) responseStatus = error.status;
 	}
 	if (
-		Number.isInteger(responseStatus) && responseStatus! >= 100 &&
+		Number.isInteger(responseStatus) &&
+		responseStatus! >= 100 &&
 		responseStatus! <= 599
 	) {
 		details.status = responseStatus;

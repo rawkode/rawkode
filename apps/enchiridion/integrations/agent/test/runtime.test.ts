@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { createOwnerVoiceRuntime } from "../src/runtime.ts";
 import {
@@ -36,7 +37,10 @@ const storage = (): VoiceStorage => {
 				data = draft;
 				return result as T;
 			});
-			tail = result.then(() => {}, () => {});
+			tail = result.then(
+				() => {},
+				() => {},
+			);
 			return result;
 		},
 	};
@@ -57,7 +61,7 @@ const start = () =>
 		device: "iphone",
 		requestID: "request-number-0001",
 	});
-Deno.test("voice status exposes only the verified owner's receipts without provider access", async () => {
+test("voice status exposes only the verified owner's receipts without provider access", async () => {
 	const disk = storage();
 	const ledger = createVoiceReservations(disk, owner.ownerId);
 	await ledger.setEnabled(true);
@@ -67,21 +71,26 @@ Deno.test("voice status exposes only the verified owner's receipts without provi
 	let current: typeof owner | null = owner;
 	let providerCalls = 0;
 	let secretReads = 0;
-	const handler = createOwnerVoiceRuntime(disk, owner, {
-		...env,
-		OPENAI_API_KEY: {
-			get: () => {
-				secretReads++;
-				throw new Error("Status must not read model credentials");
+	const handler = createOwnerVoiceRuntime(
+		disk,
+		owner,
+		{
+			...env,
+			OPENAI_API_KEY: {
+				get: () => {
+					secretReads++;
+					throw new Error("Status must not read model credentials");
+				},
 			},
 		},
-	}, {
-		authenticate: () => Promise.resolve(current),
-		fetch: (() => {
-			providerCalls++;
-			throw new Error("Status must not call the provider");
-		}) as typeof fetch,
-	});
+		{
+			authenticate: () => Promise.resolve(current),
+			fetch: (() => {
+				providerCalls++;
+				throw new Error("Status must not call the provider");
+			}) as typeof fetch,
+		},
+	);
 	const response = await handler(request("/api/voice/status"));
 	assert.equal(response.status, 200);
 	assert.equal(response.headers.get("Cache-Control"), "no-store");
@@ -103,7 +112,7 @@ Deno.test("voice status exposes only the verified owner's receipts without provi
 	assert.equal(providerCalls, 0);
 	assert.equal(secretReads, 0);
 });
-Deno.test("owner runtime grants explicit start, verifies provider hangup, and idempotently ends", async () => {
+test("owner runtime grants explicit start, verifies provider hangup, and idempotently ends", async () => {
 	const disk = storage();
 	const calls: string[] = [];
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -114,9 +123,9 @@ Deno.test("owner runtime grants explicit start, verifies provider hangup, and id
 				String(url).endsWith("/hangup")
 					? new Response(null, { status: 204 })
 					: Response.json({
-						session: { id: "live_opaque" },
-						transport: { sdp: "v=0\r\n" },
-					}),
+							session: { id: "live_opaque" },
+							transport: { sdp: "v=0\r\n" },
+						}),
 			);
 		}) as typeof fetch,
 	});
@@ -139,7 +148,7 @@ Deno.test("owner runtime grants explicit start, verifies provider hangup, and id
 		"closed",
 	);
 });
-Deno.test("provider hangup failure retains session quota and closed day grants fail", async () => {
+test("provider hangup failure retains session quota and closed day grants fail", async () => {
 	const disk = storage();
 	let fail = true;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -149,9 +158,9 @@ Deno.test("provider hangup failure retains session quota and closed day grants f
 				String(url).endsWith("/hangup")
 					? new Response(null, { status: fail ? 500 : 204 })
 					: Response.json({
-						session: { id: "live_opaque" },
-						transport: { sdp: "v=0\r\n" },
-					}),
+							session: { id: "live_opaque" },
+							transport: { sdp: "v=0\r\n" },
+						}),
 			)) as typeof fetch,
 	});
 	await handler(start());
@@ -164,16 +173,18 @@ Deno.test("provider hangup failure retains session quota and closed day grants f
 	fail = false;
 	await handler(request("/api/voice/sessions/live_opaque/end"));
 	assert.equal(
-		(await handler(
-			request("/api/voice/sessions/live_opaque/day", {
-				date: "2026-09-13",
-				timeZone: "Europe/London",
-			}),
-		)).status,
+		(
+			await handler(
+				request("/api/voice/sessions/live_opaque/day", {
+					date: "2026-09-13",
+					timeZone: "Europe/London",
+				}),
+			)
+		).status,
 		403,
 	);
 });
-Deno.test("ongoing voice grant survives creation lease but not revocation", async () => {
+test("ongoing voice grant survives creation lease but not revocation", async () => {
 	let now = 1000;
 	const ledger = createVoiceReservations(
 		storage(),
@@ -192,7 +203,7 @@ Deno.test("ongoing voice grant survives creation lease but not revocation", asyn
 	await ledger.setEnabled(true);
 	assert.equal(await ledger.isSessionActive("live_opaque"), false);
 });
-Deno.test("foreign owner cannot invoke runtime or grant voice", async () => {
+test("foreign owner cannot invoke runtime or grant voice", async () => {
 	const disk = storage();
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
 		authenticate: () =>
@@ -205,7 +216,7 @@ Deno.test("foreign owner cannot invoke runtime or grant voice", async () => {
 	);
 });
 
-Deno.test("sideband is attached after receipt is durable and before SDP is returned", async () => {
+test("sideband is attached after receipt is durable and before SDP is returned", async () => {
 	const disk = storage();
 	let attached = false;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -234,7 +245,7 @@ Deno.test("sideband is attached after receipt is durable and before SDP is retur
 	assert.equal(attached, true);
 });
 
-Deno.test("explicit provider rejection releases concurrency while preserving request replay protection", async () => {
+test("explicit provider rejection releases concurrency while preserving request replay protection", async () => {
 	const disk = storage();
 	let calls = 0;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -243,28 +254,35 @@ Deno.test("explicit provider rejection releases concurrency while preserving req
 			calls++;
 			return Promise.resolve(
 				calls === 1
-					? Response.json({
-						error: {
-							code: "model_not_found",
-							type: "invalid_request_error",
-							message: "private provider detail",
-						},
-					}, { status: 400 })
+					? Response.json(
+							{
+								error: {
+									code: "model_not_found",
+									type: "invalid_request_error",
+									message: "private provider detail",
+								},
+							},
+							{ status: 400 },
+						)
 					: Response.json({
-						session: { id: "live_recovered" },
-						transport: { sdp: "v=0\r\n" },
-					}),
+							session: { id: "live_recovered" },
+							transport: { sdp: "v=0\r\n" },
+						}),
 			);
 		}) as typeof fetch,
 	});
 	assert.equal((await handler(start())).status, 502);
 	assert.equal((await handler(start())).status, 403);
 	assert.equal(
-		(await handler(request("/api/voice/sessions", {
-			sdp: "v=0\r\n",
-			device: "iphone",
-			requestID: "request-number-0002",
-		}))).status,
+		(
+			await handler(
+				request("/api/voice/sessions", {
+					sdp: "v=0\r\n",
+					device: "iphone",
+					requestID: "request-number-0002",
+				}),
+			)
+		).status,
 		201,
 	);
 	assert.equal(calls, 2);
@@ -275,7 +293,7 @@ Deno.test("explicit provider rejection releases concurrency while preserving req
 	assert.equal(rows[1].state, "created");
 });
 
-Deno.test("recovery requires explicit owner acknowledgement and never calls the provider", async () => {
+test("recovery requires explicit owner acknowledgement and never calls the provider", async () => {
 	const disk = storage();
 	const ledger = createVoiceReservations(
 		disk,
@@ -296,12 +314,13 @@ Deno.test("recovery requires explicit owner acknowledgement and never calls the 
 		requestID: "request-number-0001",
 		acknowledgeUnconfirmedSession: true,
 	};
-	for (
-		const body of [{ requestID: payload.requestID }, {
+	for (const body of [
+		{ requestID: payload.requestID },
+		{
 			...payload,
 			acknowledgeUnconfirmedSession: false,
-		}]
-	) {
+		},
+	]) {
 		assert.equal(
 			(await handler(request("/api/voice/recovery", body))).status,
 			400,
@@ -315,23 +334,25 @@ Deno.test("recovery requires explicit owner acknowledgement and never calls the 
 	current = owner;
 	const response = await handler(request("/api/voice/recovery", payload));
 	assert.equal(response.status, 200);
-	const body = await response.json() as {
+	const body = (await response.json()) as {
 		receipts: { state: string; recoveredAt?: number }[];
 	};
 	assert.equal(body.receipts[0].state, "unknown");
 	assert.equal(typeof body.receipts[0].recoveredAt, "number");
 	assert.equal(
-		(await handler(
-			request("/api/voice/recovery", {
-				...payload,
-				requestID: "request-number-9999",
-			}),
-		)).status,
+		(
+			await handler(
+				request("/api/voice/recovery", {
+					...payload,
+					requestID: "request-number-9999",
+				}),
+			)
+		).status,
 		409,
 	);
 });
 
-Deno.test("typed chat is owner authenticated, bounded and uncertain attempts are not replayed", async () => {
+test("typed chat is owner authenticated, bounded and uncertain attempts are not replayed", async () => {
 	const disk = storage();
 	let calls = 0;
 	const handler = createOwnerVoiceRuntime(disk, owner, env, {
@@ -371,7 +392,7 @@ Deno.test("typed chat is owner authenticated, bounded and uncertain attempts are
 	assert.equal(calls, 1);
 });
 
-Deno.test("typed chat successful execution returns text and releases its lease", async () => {
+test("typed chat successful execution returns text and releases its lease", async () => {
 	let calls = 0;
 	const handler = createOwnerVoiceRuntime(storage(), owner, env, {
 		authenticate: () => Promise.resolve(owner),

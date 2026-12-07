@@ -20,13 +20,14 @@ export default (
 	Effect.gen(function* () {
 		const stage = yield* Alchemy.Stage;
 		const domain = yield* Config.string("WEBSITE_DOMAIN");
-		const key = stage === "production"
-			? undefined
-			: yield* Cloudflare.SecretsStore.Secret("agent-openai-api-key", {
-				store,
-				name: `e2-${stage}-agent-openai-api-key`,
-				value: Config.redacted("OPENAI_API_KEY"),
-			});
+		const key =
+			stage === "production"
+				? undefined
+				: yield* Cloudflare.SecretsStore.Secret("agent-openai-api-key", {
+						store,
+						name: `e2-${stage}-agent-openai-api-key`,
+						value: Config.redacted("OPENAI_API_KEY"),
+					});
 		const worker = yield* Cloudflare.Worker("integrations-agent", {
 			name: workerName("integrations-agent", stage),
 			...workerSource,

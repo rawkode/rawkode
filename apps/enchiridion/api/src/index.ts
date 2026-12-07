@@ -52,9 +52,11 @@ const readRequest = async (request: Request) => {
 	}
 	if (
 		variables !== undefined &&
-		(variables === null || typeof variables !== "object" ||
+		(variables === null ||
+			typeof variables !== "object" ||
 			Array.isArray(variables))
-	) throw new Error("Variables must be an object.");
+	)
+		throw new Error("Variables must be an object.");
 	if (operationName !== undefined && typeof operationName !== "string") {
 		throw new Error("Invalid operation name.");
 	}
@@ -88,9 +90,12 @@ export const fetchApi = async (
 		const document = parse(body.query, { maxTokens: 2000 });
 		const errors = validate(schema, document, undefined, { maxErrors: 10 });
 		if (errors.length) {
-			return response({
-				errors: errors.map((error) => ({ message: error.message })),
-			}, 400);
+			return response(
+				{
+					errors: errors.map((error) => ({ message: error.message })),
+				},
+				400,
+			);
 		}
 		enforceQueryBudget(document, body.operationName);
 		const result = await execute({
@@ -105,16 +110,21 @@ export const fetchApi = async (
 			...result,
 			...(result.errors
 				? {
-					errors: result.errors.map(() => ({
-						message: "The integration could not complete this query.",
-					})),
-				}
+						errors: result.errors.map(() => ({
+							message: "The integration could not complete this query.",
+						})),
+					}
 				: {}),
 		});
 	} catch {
-		return response({
-			errors: [{ message: "Invalid GraphQL request or query limit exceeded." }],
-		}, 400);
+		return response(
+			{
+				errors: [
+					{ message: "Invalid GraphQL request or query limit exceeded." },
+				],
+			},
+			400,
+		);
 	}
 };
 

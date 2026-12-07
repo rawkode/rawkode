@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import { coversScopes, provider } from "../integrations/oauth/src/providers.ts";
 import { createTokenVault } from "../integrations/oauth/src/crypto.ts";
@@ -5,7 +6,7 @@ import type { OAuthEnv } from "../integrations/oauth/src/env.ts";
 
 const env = { WEBSITE_ORIGIN: "https://e2.example.com" } as OAuthEnv;
 
-Deno.test("GitHub authorization is PKCE OAuth with a separate identity endpoint", () => {
+test("GitHub authorization is PKCE OAuth with a separate identity endpoint", () => {
 	const github = provider("github", env);
 	assert.equal(github.server.issuer, "https://github.com/login/oauth");
 	assert.equal(
@@ -29,20 +30,20 @@ Deno.test("GitHub authorization is PKCE OAuth with a separate identity endpoint"
 	assert.throws(() => github.validateScopes(["repo user"]));
 });
 
-Deno.test("provider selection and development overrides fail closed", () => {
+test("provider selection and development overrides fail closed", () => {
 	assert.throws(() => provider("unknown", env));
 	assert.throws(() =>
 		provider("github", {
 			...env,
 			LOCAL_PROVIDER_ORIGIN: "http://localhost:8790",
-		})
+		}),
 	);
 	assert.throws(() =>
 		provider("github", {
 			...env,
 			WEBSITE_ORIGIN: "http://localhost:4321",
 			LOCAL_PROVIDER_ORIGIN: "https://evil.example",
-		})
+		}),
 	);
 	assert.deepEqual(
 		provider("google", env).validateScopes([
@@ -52,7 +53,7 @@ Deno.test("provider selection and development overrides fail closed", () => {
 	);
 });
 
-Deno.test("credential vault authenticates row context and supports old encryption keys", async () => {
+test("credential vault authenticates row context and supports old encryption keys", async () => {
 	const old = btoa(
 		String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
 	);
@@ -81,23 +82,27 @@ Deno.test("credential vault authenticates row context and supports old encryptio
 	);
 });
 
-Deno.test("GitHub scope coverage follows documented implication without widening other providers or reversing grants", () => {
+test("GitHub scope coverage follows documented implication without widening other providers or reversing grants", () => {
 	assert.equal(
-		coversScopes("github", ["user"], [
-			"read:user",
-			"user:email",
-			"user:follow",
-		]),
+		coversScopes(
+			"github",
+			["user"],
+			["read:user", "user:email", "user:follow"],
+		),
 		true,
 	);
 	assert.equal(
-		coversScopes("github", ["repo"], [
-			"public_repo",
-			"repo:status",
-			"repo_deployment",
-			"repo:invite",
-			"security_events",
-		]),
+		coversScopes(
+			"github",
+			["repo"],
+			[
+				"public_repo",
+				"repo:status",
+				"repo_deployment",
+				"repo:invite",
+				"security_events",
+			],
+		),
 		true,
 	);
 	assert.equal(coversScopes("github", ["public_repo"], ["repo"]), false);

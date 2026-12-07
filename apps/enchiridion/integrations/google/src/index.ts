@@ -82,8 +82,10 @@ export default {
 		using oauth = await connectOAuth(env.OAUTH, env.OAUTH_SERVICE_CREDENTIAL);
 		for (const connection of await oauth.listConnections()) {
 			if (
-				connection.providerId !== "google" || connection.status !== "connected"
-			) continue;
+				connection.providerId !== "google" ||
+				connection.status !== "connected"
+			)
+				continue;
 			try {
 				if (!env.GOOGLE_ACCOUNTS) {
 					throw new Error("Missing account coordinator binding");

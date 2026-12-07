@@ -7,10 +7,12 @@ export type VoiceSchemaApi = Pick<
 	"getTag" | "createUserTag" | "defineField" | "updateField"
 >;
 const id = z.string().min(1).max(200);
-const userTagInput = z.object({
-	name: z.string().trim().min(1).max(100),
-	parentId: id,
-}).strict();
+const userTagInput = z
+	.object({
+		name: z.string().trim().min(1).max(100),
+		parentId: id,
+	})
+	.strict();
 const createdUserTag = z.object({
 	id,
 	name: z.string().max(100),
@@ -43,14 +45,16 @@ const field = z.object({
 	cardinality: z.enum(["single", "multiple"]),
 	required: z.boolean(),
 	options: z.array(z.string().max(200)).max(1000).optional(),
-	defaultValue: z.union([
-		z.string().max(100_000),
-		z.number().finite(),
-		z.boolean(),
-		z.array(z.string().max(100_000)).max(1000),
-		z.array(z.number().finite()).max(1000),
-		z.array(z.boolean()).max(1000),
-	]).optional(),
+	defaultValue: z
+		.union([
+			z.string().max(100_000),
+			z.number().finite(),
+			z.boolean(),
+			z.array(z.string().max(100_000)).max(1000),
+			z.array(z.number().finite()).max(1000),
+			z.array(z.boolean()).max(1000),
+		])
+		.optional(),
 	archived: z.boolean(),
 });
 // Only known transactional rejections are reported as rejected; transport failures
@@ -117,7 +121,8 @@ export const createVoiceSchemaTools = (options: {
 								"User tags may extend a base or user tag",
 								"Tag inheritance exceeds maximum depth",
 							].includes(message)
-						) return { outcome: "rejected", message };
+						)
+							return { outcome: "rejected", message };
 						throw error;
 					}
 					const tag = createdUserTag.parse(result);
@@ -136,18 +141,22 @@ export const createVoiceSchemaTools = (options: {
 				options.run(false, async (api) => {
 					const details = await api.getTag(tagId);
 					if (!details) return { tag: null };
-					const result = z.object({
-						tag: z.object({
-							id,
-							name: z.string().max(200),
-							revision: z.number().int(),
-							kind: z.enum(["base", "integration", "user"]),
-							archived: z.boolean(),
-						}),
-						fields: z.array(
-							field.extend({ originTagId: id, inherited: z.boolean() }),
-						).max(128),
-					}).parse(details);
+					const result = z
+						.object({
+							tag: z.object({
+								id,
+								name: z.string().max(200),
+								revision: z.number().int(),
+								kind: z.enum(["base", "integration", "user"]),
+								archived: z.boolean(),
+							}),
+							fields: z
+								.array(
+									field.extend({ originTagId: id, inherited: z.boolean() }),
+								)
+								.max(128),
+						})
+						.parse(details);
 					if (result.tag.id !== tagId) {
 						throw new Error("Supertag identity mismatch");
 					}
@@ -157,51 +166,57 @@ export const createVoiceSchemaTools = (options: {
 		supertagFieldCreate: tool({
 			description:
 				"Create a field on an active user Supertag, only when directly requested. Read supertagFields first and use its revision. Do not repeat a failed or uncertain creation. This adds a definition, not an entity value.",
-			inputSchema: z.object({
-				tagId: id,
-				expectedTagRevision: z.number().int().min(1),
-				key: z.string().regex(/^[a-z][a-z0-9_]*$/).max(64),
-				...metadata,
-				type: z.enum([
-					"text",
-					"number",
-					"boolean",
-					"date",
-					"datetime",
-					"url",
-					"email",
-					"enum",
-					"entityReference",
-				]),
-				cardinality: z.enum(["single", "multiple"]),
-			}).strict(),
+			inputSchema: z
+				.object({
+					tagId: id,
+					expectedTagRevision: z.number().int().min(1),
+					key: z
+						.string()
+						.regex(/^[a-z][a-z0-9_]*$/)
+						.max(64),
+					...metadata,
+					type: z.enum([
+						"text",
+						"number",
+						"boolean",
+						"date",
+						"datetime",
+						"url",
+						"email",
+						"enum",
+						"entityReference",
+					]),
+					cardinality: z.enum(["single", "multiple"]),
+				})
+				.strict(),
 			execute: (input) =>
-				options.run(
-					true,
-					(api) => mutate(() => api.defineField(input, provenance)),
+				options.run(true, (api) =>
+					mutate(() => api.defineField(input, provenance)),
 				),
 		}),
 		supertagFieldUpdate: tool({
 			description:
 				"Update a directly owned user Supertag field's label, required flag, enum options or default only on a direct user request, after reading current schema. null clears a default. Omit unchanged properties. Key/type/cardinality cannot change. Existing values must remain valid. Never retry an uncertain write or claim a rejected edit succeeded.",
-			inputSchema: z.object({
-				id,
-				tagId: id,
-				expectedTagRevision: z.number().int().min(1),
-				...metadata,
-				label: metadata.label.optional(),
-				defaultValue: value.nullable().optional(),
-			}).strict().refine(
-				(input) =>
-					Object.keys(input).some((key) =>
-						["label", "required", "options", "defaultValue"].includes(key)
-					),
-				"Provide a field change",
-			),
+			inputSchema: z
+				.object({
+					id,
+					tagId: id,
+					expectedTagRevision: z.number().int().min(1),
+					...metadata,
+					label: metadata.label.optional(),
+					defaultValue: value.nullable().optional(),
+				})
+				.strict()
+				.refine(
+					(input) =>
+						Object.keys(input).some((key) =>
+							["label", "required", "options", "defaultValue"].includes(key),
+						),
+					"Provide a field change",
+				),
 			execute: (input) =>
-				options.run(
-					true,
-					(api) => mutate(() => api.updateField(input, provenance)),
+				options.run(true, (api) =>
+					mutate(() => api.updateField(input, provenance)),
 				),
 		}),
 	};

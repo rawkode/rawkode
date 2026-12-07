@@ -1,8 +1,9 @@
+import { test } from "bun:test";
 import { strict as assert } from "node:assert";
 import * as oauth from "oauth4webapi";
 import { failureDetails } from "../integrations/oauth/src/diagnostics.ts";
 
-Deno.test("OAuth diagnostics retain known error codes and HTTP status without sensitive details", () => {
+test("OAuth diagnostics retain known error codes and HTTP status without sensitive details", () => {
 	const error = Object.assign(
 		new TypeError("token=secret-client-value", {
 			cause: { authorization: "Bearer private-access-token" },
@@ -17,7 +18,7 @@ Deno.test("OAuth diagnostics retain known error codes and HTTP status without se
 	assert.equal(JSON.stringify(failureDetails(error)).includes("secret"), false);
 });
 
-Deno.test("OAuth diagnostics drop arbitrary codes, names, payloads, and invalid status", () => {
+test("OAuth diagnostics drop arbitrary codes, names, payloads, and invalid status", () => {
 	const error = Object.assign(new Error("private"), {
 		name: "private-name",
 		code: "private-code",
@@ -30,7 +31,7 @@ Deno.test("OAuth diagnostics drop arbitrary codes, names, payloads, and invalid 
 	assert.deepEqual(failureDetails(error, NaN), { type: "UnknownError" });
 });
 
-Deno.test("OAuth diagnostics allow known provider errors but exclude untrusted provider content", () => {
+test("OAuth diagnostics allow known provider errors but exclude untrusted provider content", () => {
 	const response = new Response(null, { status: 400 });
 	const known = new oauth.ResponseBodyError("private-message", {
 		response,

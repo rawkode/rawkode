@@ -7,9 +7,9 @@ import type { ApiContext, IntegrationSchema } from "./context.ts";
 
 export const composeSchema = (modules: readonly IntegrationSchema[]) => {
 	const schema = buildSchema(
-		`type Query { me: User! } type User { id: ID! email: String! } type Today { id: ID! date: String! from: String! to: String! } extend type User { today(date: String!, from: String, to: String): Today! }\n${
-			modules.map((module) => module.typeDefs).join("\n")
-		}`,
+		`type Query { me: User! } type User { id: ID! email: String! } type Today { id: ID! date: String! from: String! to: String! } extend type User { today(date: String!, from: String, to: String): Today! }\n${modules
+			.map((module) => module.typeDefs)
+			.join("\n")}`,
 	);
 	const fields = Object.assign(
 		{},

@@ -16,11 +16,15 @@ export const mailPeople = async (
 	from: string,
 	to: string,
 ) => {
-	const start = Date.parse(from), end = Date.parse(to);
+	const start = Date.parse(from),
+		end = Date.parse(to);
 	if (
-		!Number.isFinite(start) || !Number.isFinite(end) || end <= start ||
+		!Number.isFinite(start) ||
+		!Number.isFinite(end) ||
+		end <= start ||
 		end - start > 172800000
-	) throw new Error("Invalid email window");
+	)
+		throw new Error("Invalid email window");
 	const found = await searchMail(
 		env,
 		oauth,
@@ -39,16 +43,14 @@ export const mailPeople = async (
 		}
 		const response = await googleRequest(oauth, connection, scopes.gmail, url);
 		if (!response.ok) throw new Error("Mail participants unavailable");
-		const body = await response.json() as {
+		const body = (await response.json()) as {
 			payload?: { headers?: { name: string; value: string }[] };
 		};
 		for (const header of body.payload?.headers ?? []) {
 			if (["from", "to", "cc"].includes(header.name.toLowerCase())) {
-				for (
-					const match of header.value.matchAll(
-						/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
-					)
-				) {
+				for (const match of header.value.matchAll(
+					/[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,
+				)) {
 					const email = match[0].toLowerCase();
 					if (email !== connection.accountLabel.toLowerCase()) {
 						people.set(email, { email, name: email });
@@ -71,17 +73,19 @@ export const searchMail = async (
 	pageToken?: string,
 ) => {
 	if (
-		typeof query !== "string" || query.length > 2000 ||
+		typeof query !== "string" ||
+		query.length > 2000 ||
 		(pageToken !== undefined &&
 			(typeof pageToken !== "string" || pageToken.length > 4096))
-	) throw new Error("Invalid Gmail search");
+	)
+		throw new Error("Invalid Gmail search");
 	const url = endpoint(env, "/gmail/v1/users/me/messages");
 	url.searchParams.set("q", query);
 	url.searchParams.set("maxResults", "50");
 	if (pageToken) url.searchParams.set("pageToken", pageToken);
 	const response = await googleRequest(oauth, connection, scopes.gmail, url);
 	if (!response.ok) throw new Error("Gmail search unavailable");
-	const body = await response.json() as {
+	const body = (await response.json()) as {
 		messages?: { id: string; threadId: string }[];
 		nextPageToken?: string;
 		resultSizeEstimate?: number;
@@ -102,7 +106,8 @@ export const watchMail = async (
 	if (
 		!env.GMAIL_PUBSUB_TOPIC ||
 		!/^projects\/[^/]+\/topics\/[^/]+$/.test(env.GMAIL_PUBSUB_TOPIC)
-	) throw new Error("Configure a Gmail Pub/Sub topic first");
+	)
+		throw new Error("Configure a Gmail Pub/Sub topic first");
 	const profile = await googleRequest(
 		oauth,
 		connection,
@@ -110,7 +115,7 @@ export const watchMail = async (
 		endpoint(env, "/gmail/v1/users/me/profile"),
 	);
 	if (!profile.ok) throw new Error("Gmail profile unavailable");
-	const { emailAddress } = await profile.json() as { emailAddress: string };
+	const { emailAddress } = (await profile.json()) as { emailAddress: string };
 	const response = await googleRequest(
 		oauth,
 		connection,
@@ -125,14 +130,16 @@ export const watchMail = async (
 	if (!response.ok) {
 		throw new Error("Gmail watch unavailable; check Pub/Sub configuration");
 	}
-	const body = await response.json() as {
+	const body = (await response.json()) as {
 		historyId: string;
 		expiration: string;
 	};
 	if (
-		typeof emailAddress !== "string" || !/^\d+$/.test(body.historyId) ||
+		typeof emailAddress !== "string" ||
+		!/^\d+$/.test(body.historyId) ||
 		!Number.isFinite(Number(body.expiration))
-	) throw new Error("Invalid Gmail watch response");
+	)
+		throw new Error("Invalid Gmail watch response");
 	await authorized(oauth, connection, scopes.gmail);
 	await env.DB.prepare(
 		"INSERT INTO gmail_watches(connection_id, email, expiration, history_id, renewed_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(connection_id) DO UPDATE SET email = excluded.email, expiration = excluded.expiration, renewed_at = excluded.renewed_at",
@@ -143,7 +150,8 @@ export const watchMail = async (
 			Number(body.expiration),
 			body.historyId,
 			Date.now(),
-		).run();
+		)
+		.run();
 	return { expiration: Number(body.expiration) };
 };
 
@@ -157,12 +165,15 @@ export const receiveMailNotification = async (
 		return new Response("Method not allowed", { status: 405 });
 	}
 	if (
-		!env.GMAIL_PUSH_AUDIENCE || !env.GMAIL_PUSH_SERVICE_ACCOUNT ||
+		!env.GMAIL_PUSH_AUDIENCE ||
+		!env.GMAIL_PUSH_SERVICE_ACCOUNT ||
 		!env.GMAIL_PUSH_SUBSCRIPTION
-	) return new Response("Push not configured", { status: 503 });
+	)
+		return new Response("Push not configured", { status: 503 });
 	try {
-		const token = request.headers.get("Authorization")?.match(/^Bearer (.+)$/)
-			?.[1];
+		const token = request.headers
+			.get("Authorization")
+			?.match(/^Bearer (.+)$/)?.[1];
 		if (!token) throw new Error("Missing token");
 		const { payload } = await jwtVerify(token, keys, {
 			issuer: ["https://accounts.google.com", "accounts.google.com"],
@@ -173,13 +184,15 @@ export const receiveMailNotification = async (
 		if (
 			payload.email !== env.GMAIL_PUSH_SERVICE_ACCOUNT ||
 			payload.email_verified !== true
-		) throw new Error("Invalid identity");
+		)
+			throw new Error("Invalid identity");
 	} catch {
 		return new Response("Unauthorized", { status: 401 });
 	}
 	const reader = request.body?.getReader();
 	if (!reader) return new Response("Invalid payload", { status: 400 });
-	let text = "", size = 0;
+	let text = "",
+		size = 0;
 	const decoder = new TextDecoder();
 	while (true) {
 		const chunk = await reader.read();
@@ -202,8 +215,10 @@ export const receiveMailNotification = async (
 		);
 		if (
 			typeof data.emailAddress !== "string" ||
-			typeof data.historyId !== "string" || !/^\d{1,40}$/.test(data.historyId)
-		) throw new Error("Invalid notification");
+			typeof data.historyId !== "string" ||
+			!/^\d{1,40}$/.test(data.historyId)
+		)
+			throw new Error("Invalid notification");
 		email = data.emailAddress.toLowerCase();
 		history = data.historyId;
 	} catch {
@@ -211,9 +226,11 @@ export const receiveMailNotification = async (
 	}
 	for (const connection of await oauth.listConnections()) {
 		if (
-			connection.providerId !== "google" || connection.status !== "connected" ||
+			connection.providerId !== "google" ||
+			connection.status !== "connected" ||
 			!connection.scopes.includes(scopes.gmail)
-		) continue;
+		)
+			continue;
 		await env.GOOGLE_ACCOUNTS.getByName(connection.id).notifyMail(
 			connection.id,
 			email,

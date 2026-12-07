@@ -3,7 +3,7 @@
 The checked-in `Enchiridion.xcodeproj` is the cloud build input. Its internal
 target names remain stable; the installed app is Enchiridion. The local Swift
 package has no external dependencies. Cloud builds need no Homebrew, XcodeGen,
-Deno, 1Password, local signing certificate, or device registration. Regenerate
+Bun, 1Password, local signing certificate, or device registration. Regenerate
 the project locally after editing `project.yml` and commit both files.
 
 ## First workflow

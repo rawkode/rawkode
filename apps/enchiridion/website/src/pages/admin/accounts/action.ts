@@ -8,8 +8,8 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
 		const connectionId = requiredField(form, "connectionId");
 		const action = requiredField(form, "action");
 		using oauth = await bindings.OAUTH_ADMIN.admin(locals.admin.ownerId);
-		const account = (await oauth.listConnections()).find((entry) =>
-			entry.id === connectionId
+		const account = (await oauth.listConnections()).find(
+			(entry) => entry.id === connectionId,
 		);
 		if (!account) return new Response("Account not found", { status: 404 });
 		if (action === "sync" && account.providerId === "google") {

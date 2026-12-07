@@ -274,7 +274,7 @@ public content.
 
 The checkout has no inspected Code Mode/Worker Loader wiring. Before choosing
 the exact Alchemy configuration, prove that the pinned Alchemy v2 version can
-emit the required binding and runtime exports, and that Deno's build/dependency
+emit the required binding and runtime exports, and that Bun's build/dependency
 path works without requiring a parallel Wrangler deployment. A manual export is
 documented; Alchemy support itself remains unverified. Inspect a staged resource
 plan and upgrade/rollback behavior without replacing existing data resources.

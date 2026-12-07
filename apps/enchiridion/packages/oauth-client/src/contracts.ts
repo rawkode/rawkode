@@ -53,15 +53,18 @@ export interface AccessToken {
 }
 
 export interface OAuthAdminApi {
-	getConfiguration(): Promise<
-		{ providers: OAuthProvider[]; serviceIds: string[]; redirectOrigin: string }
-	>;
+	getConfiguration(): Promise<{
+		providers: OAuthProvider[];
+		serviceIds: string[];
+		redirectOrigin: string;
+	}>;
 	listApps(): Promise<OAuthApp[]>;
 	createApp(input: CreateAppInput): Promise<OAuthApp>;
 	listConnections(): Promise<Connection[]>;
-	beginConnection(
-		input: { appId: string; browserBindingHash: string },
-	): Promise<{
+	beginConnection(input: {
+		appId: string;
+		browserBindingHash: string;
+	}): Promise<{
 		authorizationUrl: string;
 		stateId: string;
 	}>;
@@ -77,9 +80,10 @@ export interface OAuthIntegrationApi {
 	getConnectionForCleanup(
 		connectionId: string,
 		ownerId: string,
-	): Promise<
-		Pick<Connection, "id" | "ownerId" | "providerId" | "grantVersion"> | null
-	>;
+	): Promise<Pick<
+		Connection,
+		"id" | "ownerId" | "providerId" | "grantVersion"
+	> | null>;
 	listConnections(): Promise<Connection[]>;
 	getAccessToken(
 		connectionId: string,

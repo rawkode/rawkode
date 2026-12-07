@@ -41,12 +41,12 @@ export const installationDatabase = (
 	const execute = <T>(query: string, values: unknown[]): QueryResult<T> => {
 		const cursor = storage.sql.exec(
 			query,
-			...values as (string | number | null)[],
+			...(values as (string | number | null)[]),
 		);
 		const results = cursor.toArray() as T[];
-		const changes = storage.sql.exec<{ changes: number }>(
-			"SELECT changes() AS changes",
-		).one().changes;
+		const changes = storage.sql
+			.exec<{ changes: number }>("SELECT changes() AS changes")
+			.one().changes;
 		return { results, meta: { changes } };
 	};
 	const prepare = (
@@ -72,8 +72,8 @@ export const installationDatabase = (
 						const run = runners.get(statement);
 						if (!run) throw new Error("Statement belongs to another install");
 						return run();
-					})
-				)
+					}),
+				),
 			),
 	};
 };

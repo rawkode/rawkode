@@ -17,7 +17,9 @@ const previousResource = (logicalId: string, resourceType: string) =>
 			fqn: logicalId,
 		});
 		if (
-			!prior || isActionState(prior) || prior.resourceType !== resourceType ||
+			!prior ||
+			isActionState(prior) ||
+			prior.resourceType !== resourceType ||
 			prior.logicalId !== logicalId ||
 			(prior.status !== "created" && prior.status !== "updated")
 		) {

@@ -2,12 +2,14 @@ import { z } from "zod";
 import { type NoteDocument, parseNote } from "@enchiridion/documents/note";
 
 const envelopeSchema = z.object({
-	document: z.object({
-		id: z.string(),
-		note: z.unknown().transform((value) => parseNote(value)),
-		revision: z.number().int().positive(),
-		updatedAt: z.string(),
-	}).nullable(),
+	document: z
+		.object({
+			id: z.string(),
+			note: z.unknown().transform((value) => parseNote(value)),
+			revision: z.number().int().positive(),
+			updatedAt: z.string(),
+		})
+		.nullable(),
 });
 export type SavedDocument = NonNullable<
 	z.infer<typeof envelopeSchema>["document"]
@@ -20,9 +22,9 @@ export type SaveState =
 	| "error"
 	| "conflict";
 export const todayDate = (date = new Date()): string =>
-	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${
-		String(date.getDate()).padStart(2, "0")
-	}`;
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+		date.getDate(),
+	).padStart(2, "0")}`;
 export const todayBounds = (date = new Date()) => {
 	const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
 	const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
@@ -104,7 +106,8 @@ export const createDocumentSaver = ({
 			}
 			const { document } = envelopeSchema.parse(await response.json());
 			if (
-				!document || document.id !== id ||
+				!document ||
+				document.id !== id ||
 				document.revision !== (revision ?? 0) + 1
 			) {
 				throw new Error(

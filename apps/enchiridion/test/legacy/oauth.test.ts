@@ -1,12 +1,12 @@
 import {
-	after as afterAll,
+	afterAll,
 	afterEach,
-	before as beforeAll,
+	beforeAll,
 	beforeEach,
 	describe,
+	expect,
 	test,
-} from "node:test";
-import { expect } from "expect";
+} from "bun:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { startMockGoogle } from "./mock-google.ts";
 import { testDatabase } from "./d1.ts";
@@ -47,11 +47,9 @@ const credential = "calendar-test-credential-01234567890123456789";
 beforeAll(async () => {
 	mock = await startMockGoogle(0);
 });
-afterAll(() => mock.server.shutdown());
+afterAll(() => mock.server.stop());
 beforeEach(async () => {
-	storage = await testDatabase(
-		"../../integrations/oauth/migrations",
-	);
+	storage = await testDatabase("../../integrations/oauth/migrations");
 	env = {
 		DB: storage.db,
 		WEBSITE_ORIGIN: "http://localhost:4321",
@@ -91,9 +89,11 @@ const control = async (body: Record<string, unknown>) => {
 	});
 };
 const refreshCount = async () => {
-	return (await (await fetch(`${mock.origin}/__test/status`)).json() as {
-		refreshCount: number;
-	}).refreshCount;
+	return (
+		(await (await fetch(`${mock.origin}/__test/status`)).json()) as {
+			refreshCount: number;
+		}
+	).refreshCount;
 };
 const app = (requested = [scope]) => {
 	return admin.createApp({
@@ -137,17 +137,19 @@ describe("OAuth credentials and connection flow", () => {
 		expect(JSON.stringify(await admin.listApps())).not.toContain(
 			"client_secret",
 		);
-		const ciphertext =
-			(storage.sqlite.query("SELECT client_secret FROM oauth_apps").get() as {
+		const ciphertext = (
+			storage.sqlite.query("SELECT client_secret FROM oauth_apps").get() as {
 				client_secret: string;
-			}).client_secret;
+			}
+		).client_secret;
 		expect(ciphertext).toMatch(/^v1\.test\./);
 		const vault = createTokenVault(env);
 		expect(await vault.decrypt(ciphertext, `app:${created.id}:secret`)).toBe(
 			"test-secret",
 		);
-		await expect(vault.decrypt(ciphertext, "app:other:secret")).rejects
-			.toThrow();
+		await expect(
+			vault.decrypt(ciphertext, "app:other:secret"),
+		).rejects.toThrow();
 		const rotated = createTokenVault({
 			TOKEN_KEYRING: {
 				get: () =>
@@ -184,7 +186,7 @@ describe("OAuth credentials and connection flow", () => {
 			}),
 		).rejects.toThrow("not supported");
 		expect(() =>
-			provider("google", { ...env, WEBSITE_ORIGIN: "https://example.com" })
+			provider("google", { ...env, WEBSITE_ORIGIN: "https://example.com" }),
 		).toThrow("loopback");
 	});
 	test("binds the flow to its browser, consumes state once, and encrypts tokens", async () => {
@@ -196,19 +198,21 @@ describe("OAuth credentials and connection flow", () => {
 		).toBe("S256");
 		expect((await callback(new Request(f.url), env)).status).toBe(400);
 		expect(
-			(await callback(
-				new Request(f.url, { headers: { Cookie: f.cookie + "wrong" } }),
-				env,
-			)).status,
+			(
+				await callback(
+					new Request(f.url, { headers: { Cookie: f.cookie + "wrong" } }),
+					env,
+				)
+			).status,
 		).toBe(400);
 		const request = new Request(f.url, { headers: { Cookie: f.cookie } });
 		expect((await callback(request, env)).headers.get("Location")).toMatch(
 			/result=connected$/,
 		);
 		expect((await callback(request, env)).status).toBe(400);
-		const row = storage.sqlite.query(
-			"SELECT access_token, refresh_token FROM oauth_connections",
-		).get() as { access_token: string; refresh_token: string };
+		const row = storage.sqlite
+			.query("SELECT access_token, refresh_token FROM oauth_connections")
+			.get() as { access_token: string; refresh_token: string };
 		expect(row.access_token).toMatch(/^v1\.test\./);
 		expect(row.refresh_token).toMatch(/^v1\.test\./);
 		const metadata = JSON.stringify(await admin.listConnections());
@@ -224,19 +228,23 @@ describe("OAuth credentials and connection flow", () => {
 		expect((await callback(wrong, env)).status).toBe(400);
 		storage.sqlite.exec("UPDATE oauth_sessions SET nonce = 'incorrect-nonce'");
 		expect(
-			(await callback(
-				new Request(f.url, { headers: { Cookie: f.cookie } }),
-				env,
-			)).headers.get("Location"),
+			(
+				await callback(
+					new Request(f.url, { headers: { Cookie: f.cookie } }),
+					env,
+				)
+			).headers.get("Location"),
 		).toMatch(/result=failed$/);
 		expect(await admin.listConnections()).toHaveLength(0);
 		const expired = await flow();
 		storage.sqlite.exec("UPDATE oauth_sessions SET expires_at = 0");
 		expect(
-			(await callback(
-				new Request(expired.url, { headers: { Cookie: expired.cookie } }),
-				env,
-			)).status,
+			(
+				await callback(
+					new Request(expired.url, { headers: { Cookie: expired.cookie } }),
+					env,
+				)
+			).status,
 		).toBe(400);
 	});
 	test("handles denied consent without exchanging a code", async () => {
@@ -251,10 +259,12 @@ describe("OAuth credentials and connection flow", () => {
 		expect(response.headers.get("Location")).toMatch(/result=cancelled$/);
 		expect(await admin.listConnections()).toHaveLength(0);
 		expect(
-			(await callback(
-				new Request(f.url, { headers: { Cookie: f.cookie } }),
-				env,
-			)).status,
+			(
+				await callback(
+					new Request(f.url, { headers: { Cookie: f.cookie } }),
+					env,
+				)
+			).status,
 		).toBe(400);
 	});
 });
@@ -271,10 +281,9 @@ describe("integration token authority and refresh", () => {
 		);
 		const other = new AdminApi(env, "owner-b");
 		expect(await other.listConnections()).toHaveLength(0);
-		await expect(other.grantService(c.id, "integrations-google")).rejects
-			.toThrow(
-				"not found",
-			);
+		await expect(
+			other.grantService(c.id, "integrations-google"),
+		).rejects.toThrow("not found");
 		await expect(other.disconnect(c.id)).rejects.toThrow("not found");
 		await admin.grantService(c.id, "integrations-google");
 		await expect(
@@ -293,9 +302,11 @@ describe("integration token authority and refresh", () => {
 	});
 	test("serializes concurrent refreshes across callers and stores rotated refresh tokens", async () => {
 		const c = await connected();
-		const previous =
-			(storage.sqlite.query("SELECT refresh_token FROM oauth_connections")
-				.get() as { refresh_token: string }).refresh_token;
+		const previous = (
+			storage.sqlite
+				.query("SELECT refresh_token FROM oauth_connections")
+				.get() as { refresh_token: string }
+		).refresh_token;
 		storage.sqlite.exec("UPDATE oauth_connections SET expires_at = 0");
 		const before = await refreshCount();
 		const results = await Promise.all([
@@ -306,30 +317,40 @@ describe("integration token authority and refresh", () => {
 		expect(new Set(results.map((item) => item.accessToken)).size).toBe(1);
 		expect(await refreshCount()).toBe(before + 1);
 		expect(
-			(storage.sqlite.query("SELECT refresh_token FROM oauth_connections")
-				.get() as { refresh_token: string }).refresh_token,
+			(
+				storage.sqlite
+					.query("SELECT refresh_token FROM oauth_connections")
+					.get() as { refresh_token: string }
+			).refresh_token,
 		).not.toBe(previous);
 	});
 	test("preserves omitted refresh tokens and marks invalid grants for reconnection", async () => {
 		const c = await connected();
-		const previous =
-			(storage.sqlite.query("SELECT refresh_token FROM oauth_connections")
-				.get() as { refresh_token: string }).refresh_token;
+		const previous = (
+			storage.sqlite
+				.query("SELECT refresh_token FROM oauth_connections")
+				.get() as { refresh_token: string }
+		).refresh_token;
 		await control({ omitRotatedRefresh: true });
 		storage.sqlite.exec("UPDATE oauth_connections SET expires_at = 0");
 		await integration.getAccessToken(c.id, [scope]);
 		expect(
-			(storage.sqlite.query("SELECT refresh_token FROM oauth_connections")
-				.get() as { refresh_token: string }).refresh_token,
+			(
+				storage.sqlite
+					.query("SELECT refresh_token FROM oauth_connections")
+					.get() as { refresh_token: string }
+			).refresh_token,
 		).toBe(previous);
 		await control({ rejectRefresh: true });
 		storage.sqlite.exec("UPDATE oauth_connections SET expires_at = 0");
 		await expect(integration.getAccessToken(c.id, [scope])).rejects.toThrow(
 			"Reconnect",
 		);
-		const row = storage.sqlite.query(
-			"SELECT status, access_token, refresh_token FROM oauth_connections",
-		).get();
+		const row = storage.sqlite
+			.query(
+				"SELECT status, access_token, refresh_token FROM oauth_connections",
+			)
+			.get();
 		expect(row).toEqual({
 			status: "reconnect_required",
 			access_token: null,
@@ -340,8 +361,9 @@ describe("integration token authority and refresh", () => {
 		const c = await connected();
 		await admin.disconnect(c.id);
 		expect(await integration.listConnections()).toHaveLength(0);
-		expect(storage.sqlite.query("SELECT * FROM oauth_service_grants").all())
-			.toHaveLength(0);
+		expect(
+			storage.sqlite.query("SELECT * FROM oauth_service_grants").all(),
+		).toHaveLength(0);
 		await expect(integration.getAccessToken(c.id, [scope])).rejects.toThrow(
 			"not authorized",
 		);
@@ -355,11 +377,12 @@ describe("integration token authority and refresh", () => {
 			() => null,
 			(error: Error) => error,
 		);
-		while (await refreshCount() === before) await delay(5);
+		while ((await refreshCount()) === before) await delay(5);
 		await admin.disconnect(c.id);
 		expect((await pending)?.message).toContain("Connection changed");
-		expect(storage.sqlite.query("SELECT * FROM oauth_connections").all())
-			.toHaveLength(0);
+		expect(
+			storage.sqlite.query("SELECT * FROM oauth_connections").all(),
+		).toHaveLength(0);
 	});
 	test("rejects the old service credential when it rotates during a pending refresh", async () => {
 		const c = await connected();
@@ -370,7 +393,7 @@ describe("integration token authority and refresh", () => {
 			() => null,
 			(error: Error) => error,
 		);
-		while (await refreshCount() === before) await delay(5);
+		while ((await refreshCount()) === before) await delay(5);
 		env.GOOGLE_SERVICE_CREDENTIAL = {
 			get: () =>
 				Promise.resolve("rotated-google-credential-01234567890123456789"),
@@ -388,7 +411,7 @@ describe("integration token authority and refresh", () => {
 			() => null,
 			(error: Error) => error,
 		);
-		while (await refreshCount() === before) await delay(5);
+		while ((await refreshCount()) === before) await delay(5);
 		await admin.revokeService(c.id, "integrations-google");
 		expect((await pending)?.message).toContain("not authorized");
 		expect(await admin.listConnections()).toHaveLength(1);
@@ -401,9 +424,7 @@ describe("calendar sync against its own database", () => {
 		await callback(new Request(f.url, { headers: { Cookie: f.cookie } }), env);
 		const c = (await admin.listConnections())[0];
 		await admin.grantService(c.id, "integrations-google");
-		const google = await testDatabase(
-			"../../integrations/google/migrations",
-		);
+		const google = await testDatabase("../../integrations/google/migrations");
 		const notifications: string[] = [];
 		const accounts = {
 			getByName: () => ({
@@ -429,59 +450,76 @@ describe("calendar sync against its own database", () => {
 		try {
 			expect((await syncGoogle(googleEnv, integration, c)).pending).toBe(true);
 			expect(
-				google.sqlite.query(
-					"SELECT * FROM google_records WHERE collection = 'events:primary'",
-				).all(),
+				google.sqlite
+					.query(
+						"SELECT * FROM google_records WHERE collection = 'events:primary'",
+					)
+					.all(),
 			).toHaveLength(0);
 			expect(
-				google.sqlite.query(
-					"SELECT * FROM google_records WHERE collection = 'events:work'",
-				).all(),
+				google.sqlite
+					.query(
+						"SELECT * FROM google_records WHERE collection = 'events:work'",
+					)
+					.all(),
 			).toHaveLength(1);
 			await control({ failSecondPage: true });
 			await expect(syncGoogle(googleEnv, integration, c)).rejects.toThrow();
 			expect(
-				google.sqlite.query(
-					"SELECT page_token FROM google_syncs WHERE collection = 'events:primary'",
-				).get(),
+				google.sqlite
+					.query(
+						"SELECT page_token FROM google_syncs WHERE collection = 'events:primary'",
+					)
+					.get(),
 			).toEqual({ page_token: "page-2" });
 			await control({ failSecondPage: false });
 			await syncGoogle(googleEnv, integration, c);
 			expect(
-				google.sqlite.query(
-					"SELECT * FROM google_records WHERE collection LIKE 'events:%' AND deleted = 0",
-				).all(),
+				google.sqlite
+					.query(
+						"SELECT * FROM google_records WHERE collection LIKE 'events:%' AND deleted = 0",
+					)
+					.all(),
 			).toHaveLength(3);
 			await control({ revision: 2 });
 			await syncGoogle(googleEnv, integration, c);
 			await syncGoogle(googleEnv, integration, c);
 			expect(
-				google.sqlite.query(
-					"SELECT deleted FROM google_records WHERE resource_id = 'people/deleted'",
-				).get(),
+				google.sqlite
+					.query(
+						"SELECT deleted FROM google_records WHERE resource_id = 'people/deleted'",
+					)
+					.get(),
 			).toEqual({ deleted: 1 });
 			expect(
-				google.sqlite.query(
-					"SELECT * FROM google_records WHERE collection = 'events:primary' AND deleted = 0",
-				).all(),
+				google.sqlite
+					.query(
+						"SELECT * FROM google_records WHERE collection = 'events:primary' AND deleted = 0",
+					)
+					.all(),
 			).toHaveLength(1);
 			await control({ revision: 3 });
 			await syncGoogle(googleEnv, integration, c);
 			await syncGoogle(googleEnv, integration, c);
 			expect(
-				google.sqlite.query(
-					"SELECT sync_token FROM google_syncs WHERE collection = 'contacts'",
-				).get(),
+				google.sqlite
+					.query(
+						"SELECT sync_token FROM google_syncs WHERE collection = 'contacts'",
+					)
+					.get(),
 			).toEqual({ sync_token: "people-3" });
 			expect(
 				(await searchMail(googleEnv, integration, c, "from:alex")).messages,
 			).toHaveLength(1);
-			expect((await watchMail(googleEnv, integration, c)).expiration)
-				.toBeGreaterThan(Date.now());
 			expect(
-				google.sqlite.query(
-					"SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%message%'",
-				).all(),
+				(await watchMail(googleEnv, integration, c)).expiration,
+			).toBeGreaterThan(Date.now());
+			expect(
+				google.sqlite
+					.query(
+						"SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%message%'",
+					)
+					.all(),
 			).toHaveLength(0);
 			const pushEnv = {
 				...googleEnv,
@@ -490,18 +528,20 @@ describe("calendar sync against its own database", () => {
 				GMAIL_PUSH_SUBSCRIPTION: "projects/local/subscriptions/gmail",
 			};
 			expect(
-				(await receiveMailNotification(
-					new Request("https://example.test/gmail/notifications", {
-						method: "POST",
-						body: "{}",
-					}),
-					pushEnv,
-					integration,
-				)).status,
+				(
+					await receiveMailNotification(
+						new Request("https://example.test/gmail/notifications", {
+							method: "POST",
+							body: "{}",
+						}),
+						pushEnv,
+						integration,
+					)
+				).status,
 			).toBe(401);
 			const pushKeys = await generateKeyPair("RS256", { extractable: true });
 			const pushJwk = {
-				...await exportJWK(pushKeys.publicKey),
+				...(await exportJWK(pushKeys.publicKey)),
 				kid: "push-test",
 				alg: "RS256",
 				use: "sig",
@@ -515,10 +555,14 @@ describe("calendar sync against its own database", () => {
 				const assertion = await new SignJWT({
 					email: pushEnv.GMAIL_PUSH_SERVICE_ACCOUNT,
 					email_verified: true,
-				}).setProtectedHeader({ alg: "RS256", kid: "push-test" }).setIssuer(
-					"https://accounts.google.com",
-				).setSubject("push-service").setAudience(pushEnv.GMAIL_PUSH_AUDIENCE)
-					.setIssuedAt().setExpirationTime("1h").sign(pushKeys.privateKey);
+				})
+					.setProtectedHeader({ alg: "RS256", kid: "push-test" })
+					.setIssuer("https://accounts.google.com")
+					.setSubject("push-service")
+					.setAudience(pushEnv.GMAIL_PUSH_AUDIENCE)
+					.setIssuedAt()
+					.setExpirationTime("1h")
+					.sign(pushKeys.privateKey);
 				const push = (
 					historyId: string,
 					subscription = pushEnv.GMAIL_PUSH_SUBSCRIPTION,
@@ -539,28 +583,35 @@ describe("calendar sync against its own database", () => {
 						}),
 					});
 				expect(
-					(await receiveMailNotification(
-						push("12345678901234567899"),
-						pushEnv,
-						integration,
-					)).status,
+					(
+						await receiveMailNotification(
+							push("12345678901234567899"),
+							pushEnv,
+							integration,
+						)
+					).status,
 				).toBe(204);
 				expect(
-					(await receiveMailNotification(
-						push("12345678901234567891"),
-						pushEnv,
-						integration,
-					)).status,
+					(
+						await receiveMailNotification(
+							push("12345678901234567891"),
+							pushEnv,
+							integration,
+						)
+					).status,
 				).toBe(204);
+				expect(notifications).toEqual([
+					"12345678901234567899",
+					"12345678901234567891",
+				]);
 				expect(
-					notifications,
-				).toEqual(["12345678901234567899", "12345678901234567891"]);
-				expect(
-					(await receiveMailNotification(
-						push("12345678901234567900", "wrong"),
-						pushEnv,
-						integration,
-					)).status,
+					(
+						await receiveMailNotification(
+							push("12345678901234567900", "wrong"),
+							pushEnv,
+							integration,
+						)
+					).status,
 				).toBe(400);
 			} finally {
 				globalThis.fetch = originalFetch;
@@ -578,9 +629,7 @@ describe("calendar sync against its own database", () => {
 	});
 	test("handles pagination, updates, deletions, expired cursors, and page failures atomically", async () => {
 		const c = await connected();
-		const calendar = await testDatabase(
-			"../../integrations/google/migrations",
-		);
+		const calendar = await testDatabase("../../integrations/google/migrations");
 		try {
 			const calendarEnv = {
 				GOOGLE_ACCOUNTS: {
@@ -599,42 +648,50 @@ describe("calendar sync against its own database", () => {
 				LOCAL_PROVIDER_ORIGIN: mock.origin,
 			};
 			expect((await syncCalendar(calendarEnv, integration, c)).changed).toBe(2);
-			expect(calendar.sqlite.query("SELECT * FROM calendar_events").all())
-				.toHaveLength(2);
-			const before = calendar.sqlite.query(
-				"SELECT synced_at, sync_token FROM calendar_syncs",
-			).get();
+			expect(
+				calendar.sqlite.query("SELECT * FROM calendar_events").all(),
+			).toHaveLength(2);
+			const before = calendar.sqlite
+				.query("SELECT synced_at, sync_token FROM calendar_syncs")
+				.get();
 			await control({ revision: 2, failSecondPage: true });
 			await expect(syncCalendar(calendarEnv, integration, c)).rejects.toThrow(
 				"could not be synced",
 			);
 			expect(
-				calendar.sqlite.query(
-					"SELECT synced_at, sync_token FROM calendar_syncs",
-				).get(),
+				calendar.sqlite
+					.query("SELECT synced_at, sync_token FROM calendar_syncs")
+					.get(),
 			).toEqual(before);
-			expect(calendar.sqlite.query("SELECT * FROM calendar_events").all())
-				.toHaveLength(2);
+			expect(
+				calendar.sqlite.query("SELECT * FROM calendar_events").all(),
+			).toHaveLength(2);
 			await control({ failSecondPage: false });
 			await syncCalendar(calendarEnv, integration, c);
-			expect(calendar.sqlite.query("SELECT * FROM calendar_events").all())
-				.toHaveLength(1);
 			expect(
-				(calendar.sqlite.query("SELECT data FROM calendar_events").get() as {
-					data: string;
-				}).data,
+				calendar.sqlite.query("SELECT * FROM calendar_events").all(),
+			).toHaveLength(1);
+			expect(
+				(
+					calendar.sqlite.query("SELECT data FROM calendar_events").get() as {
+						data: string;
+					}
+				).data,
 			).toContain("updated");
 			await control({ revision: 3 });
 			await syncCalendar(calendarEnv, integration, c);
 			expect(
 				calendar.sqlite.query("SELECT sync_token FROM calendar_syncs").get(),
 			).toEqual({ sync_token: "sync-3" });
-			expect(calendar.sqlite.query("SELECT * FROM calendar_staging").all())
-				.toHaveLength(0);
 			expect(
-				storage.sqlite.query(
-					"SELECT name FROM sqlite_master WHERE name = 'calendar_events'",
-				).get(),
+				calendar.sqlite.query("SELECT * FROM calendar_staging").all(),
+			).toHaveLength(0);
+			expect(
+				storage.sqlite
+					.query(
+						"SELECT name FROM sqlite_master WHERE name = 'calendar_events'",
+					)
+					.get(),
 			).toBeNull();
 		} finally {
 			calendar.sqlite.close();

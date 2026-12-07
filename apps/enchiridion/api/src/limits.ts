@@ -11,20 +11,21 @@ export const enforceQueryBudget = (
 	operationName?: string,
 ): void => {
 	const fragments = new Map(
-		document.definitions.filter((
-			definition,
-		): definition is FragmentDefinitionNode =>
-			definition.kind === Kind.FRAGMENT_DEFINITION
-		).map((fragment) => [fragment.name.value, fragment]),
+		document.definitions
+			.filter(
+				(definition): definition is FragmentDefinitionNode =>
+					definition.kind === Kind.FRAGMENT_DEFINITION,
+			)
+			.map((fragment) => [fragment.name.value, fragment]),
 	);
-	const operations = document.definitions.filter((definition) =>
-		definition.kind === Kind.OPERATION_DEFINITION
+	const operations = document.definitions.filter(
+		(definition) => definition.kind === Kind.OPERATION_DEFINITION,
 	);
 	const selected = operationName
 		? operations.find((operation) => operation.name?.value === operationName)
 		: operations.length === 1
-		? operations[0]
-		: undefined;
+			? operations[0]
+			: undefined;
 	if (!selected) {
 		throw new Error("Select exactly one operation.");
 	}
@@ -39,7 +40,8 @@ export const enforceQueryBudget = (
 			return count + 1;
 		}, 0);
 	if (
-		selected.operation === "mutation" && rootFields(selected.selectionSet) !== 1
+		selected.operation === "mutation" &&
+		rootFields(selected.selectionSet) !== 1
 	) {
 		throw new Error("Mutation operations must select exactly one root field.");
 	}
@@ -66,18 +68,18 @@ export const enforceQueryBudget = (
 				throw new Error("Query exceeds the complexity limit.");
 			}
 			const factor = ["googleAccounts", "githubAccounts", "supertags"].includes(
-					node.name.value,
-				)
+				node.name.value,
+			)
 				? 20
 				: node.name.value === "entities"
-				? 50
-				: node.name.value === "values"
-				? 128
-				: node.name.value === "records"
-				? 100
-				: node.name.value === "items"
-				? 50
-				: 1;
+					? 50
+					: node.name.value === "values"
+						? 128
+						: node.name.value === "records"
+							? 100
+							: node.name.value === "items"
+								? 50
+								: 1;
 			if (node.selectionSet) {
 				visit(node.selectionSet, depth + 1, multiplier * factor);
 			}

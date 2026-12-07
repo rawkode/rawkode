@@ -1,3 +1,4 @@
+import { test } from "bun:test";
 import type { VoiceEntityApi } from "../src/entity-tools.ts";
 import type { VoiceSchemaApi } from "../src/schema-tools.ts";
 import { strict as assert } from "node:assert";
@@ -59,7 +60,7 @@ const setup = (
 		}),
 	};
 };
-Deno.test("voice task mutations carry host provenance and generated request identity", async () => {
+test("voice task mutations carry host provenance and generated request identity", async () => {
 	const { tools, calls } = setup();
 	const result = await tools.taskCreate.execute!(
 		{ title: "Plan launch" },
@@ -74,12 +75,12 @@ Deno.test("voice task mutations carry host provenance and generated request iden
 	assert.equal(call.provenance.actor, "access:alice");
 	assert.equal(calls.length, 1);
 });
-Deno.test("voice task reads strip extra sensitive fields", async () => {
+test("voice task reads strip extra sensitive fields", async () => {
 	const { tools } = setup();
 	const result = await tools.taskList.execute!({}, context);
 	assert.equal(JSON.stringify(result).includes("credential"), false);
 });
-Deno.test("voice task conflicts stay conflicts and uncertain writes never retry", async () => {
+test("voice task conflicts stay conflicts and uncertain writes never retry", async () => {
 	let writes = 0;
 	const { tools } = setup({
 		createTask: () => {
@@ -87,20 +88,22 @@ Deno.test("voice task conflicts stay conflicts and uncertain writes never retry"
 			throw new Error("connection lost");
 		},
 	});
-	const update = await tools.taskUpdate.execute!({
-		id,
-		expectedRevision: 1,
-		status: "completed",
-	}, context);
+	const update = await tools.taskUpdate.execute!(
+		{
+			id,
+			expectedRevision: 1,
+			status: "completed",
+		},
+		context,
+	);
 	assert.equal((update as { result: { ok: boolean } }).result.ok, false);
 	const create = await tools.taskCreate.execute!({ title: "Plan" }, context);
 	assert.equal((create as { outcome: string }).outcome, "unknown");
 	assert.equal(writes, 1);
 });
-Deno.test("voice task permission gate prevents writes", async () => {
-	const { tools, calls } = setup(
-		{},
-		() => Promise.reject(new Error("Revoked")),
+test("voice task permission gate prevents writes", async () => {
+	const { tools, calls } = setup({}, () =>
+		Promise.reject(new Error("Revoked")),
 	);
 	await assert.rejects(
 		() =>
@@ -110,7 +113,7 @@ Deno.test("voice task permission gate prevents writes", async () => {
 	assert.equal(calls.length, 0);
 });
 
-Deno.test("voice task deadline prevents dispatch after delayed admin resolution", async () => {
+test("voice task deadline prevents dispatch after delayed admin resolution", async () => {
 	let resolveAdmin!: (
 		api: TasksApi & VoiceSchemaApi & VoiceEntityApi & Disposable,
 	) => void;
@@ -130,22 +133,21 @@ Deno.test("voice task deadline prevents dispatch after delayed admin resolution"
 	});
 	const result = await tools.taskCreate.execute!({ title: "Plan" }, context);
 	assert.equal((result as { outcome: string }).outcome, "unknown");
-	resolveAdmin(
-		{
-			[Symbol.dispose]() {},
-			createTask: () => {
-				writes++;
-				return Promise.resolve({ ok: true, task });
-			},
-		} as unknown as TasksApi & VoiceSchemaApi & VoiceEntityApi & Disposable,
-	);
+	resolveAdmin({
+		[Symbol.dispose]() {},
+		createTask: () => {
+			writes++;
+			return Promise.resolve({ ok: true, task });
+		},
+	} as unknown as TasksApi & VoiceSchemaApi & VoiceEntityApi & Disposable);
 	await new Promise((resolve) => setTimeout(resolve, 1));
 	assert.equal(writes, 0);
 	await assert.rejects(
 		() =>
-			tools.taskCreate.execute!({ title: "Plan again" }, context) as Promise<
-				unknown
-			>,
+			tools.taskCreate.execute!(
+				{ title: "Plan again" },
+				context,
+			) as Promise<unknown>,
 		/uncertain/,
 	);
 });

@@ -78,7 +78,7 @@ const allowed = <T extends string>(
 	values: readonly T[],
 ): T | "other" =>
 	typeof value === "string" && values.includes(value as T)
-		? value as T
+		? (value as T)
 		: "other";
 export interface VoiceControlDiagnostic {
 	stage:
@@ -117,9 +117,9 @@ export interface VoiceControlDiagnostic {
 		| "success"
 		| "fallback";
 	elapsedMs?: number;
-	providerCode?: typeof providerCodes[number] | "other";
-	providerType?: typeof providerTypes[number] | "other";
-	providerParam?: typeof providerParams[number] | "other";
+	providerCode?: (typeof providerCodes)[number] | "other";
+	providerType?: (typeof providerTypes)[number] | "other";
+	providerParam?: (typeof providerParams)[number] | "other";
 	correlated?: boolean;
 }
 export interface SidebandOptions {
@@ -146,7 +146,7 @@ export interface SidebandOptions {
 }
 const record = (value: unknown): Record<string, unknown> =>
 	value && typeof value === "object" && !Array.isArray(value)
-		? value as Record<string, unknown>
+		? (value as Record<string, unknown>)
 		: {};
 const bounded = async <T>(
 	action: (signal: AbortSignal) => Promise<T>,
@@ -194,17 +194,17 @@ export const connectLiveSideband = async (
 	signal: AbortSignal,
 ): Promise<LiveControlSocket> => {
 	const response = await fetch(
-		`https://api.openai.com/v1/live/sessions/${
-			encodeURIComponent(sessionID)
-		}/attach`,
+		`https://api.openai.com/v1/live/sessions/${encodeURIComponent(
+			sessionID,
+		)}/attach`,
 		{
 			headers: { Authorization: `Bearer ${apiKey}`, Upgrade: "websocket" },
 			redirect: "manual",
 			signal,
 		},
 	);
-	const socket =
-		(response as Response & { webSocket?: LiveControlSocket }).webSocket;
+	const socket = (response as Response & { webSocket?: LiveControlSocket })
+		.webSocket;
 	if (response.status !== 101 || !socket) {
 		await response.body?.cancel();
 		throw new Error("Voice control connection unavailable");
@@ -216,11 +216,14 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 	const diagnostic = (event: VoiceControlDiagnostic) => {
 		try {
 			options.diagnostic?.(event);
-		} catch { /* Diagnostics never alter control flow. */ }
+		} catch {
+			/* Diagnostics never alter control flow. */
+		}
 	};
-	const history =
-		parseChatInput({ message: "resume", history: options.history ?? [] })
-			.history;
+	const history = parseChatInput({
+		message: "resume",
+		history: options.history ?? [],
+	}).history;
 	if (history.reduce((size, row) => size + row.content.length, 0) > 12000) {
 		throw new Error("History too large");
 	}
@@ -233,7 +236,7 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 			: fallback;
 	const workMs = duration(options.limits?.workMs, REASONING_DEADLINE_MS);
 	const closeMs = duration(options.limits?.closeMs, 5_000);
-	if (!await bounded(() => options.authorize(), 2_000)) {
+	if (!(await bounded(() => options.authorize(), 2_000))) {
 		throw new Error("Voice permission unavailable");
 	}
 	const socket = await bounded(
@@ -284,7 +287,9 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 		}
 		try {
 			socket.close(1000, "Voice control ended");
-		} catch { /* Already closed. */ }
+		} catch {
+			/* Already closed. */
+		}
 		transcript.length = 0;
 		seen.clear();
 		sentCommentary.clear();
@@ -328,12 +333,14 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 		if (sentCommentary.size > 64) {
 			sentCommentary.delete(sentCommentary.keys().next().value!);
 		}
-		socket.send(JSON.stringify({
-			type: "session.commentary.append",
-			event_id: eventID,
-			delegation_id: delegationID,
-			content,
-		}));
+		socket.send(
+			JSON.stringify({
+				type: "session.commentary.append",
+				event_id: eventID,
+				delegation_id: delegationID,
+				content,
+			}),
+		);
 		diagnostic({
 			stage: "commentary_sent",
 			code: fallback ? "fallback" : "success",
@@ -359,54 +366,56 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 		}
 		if (
 			value.type === "session.commentary.appended" ||
-			value.type === "session.instructions.appended" || value.type === "error"
+			value.type === "session.instructions.appended" ||
+			value.type === "error"
 		) {
 			const error = record(value.error);
-			const clientID = value.type === "error"
-				? error.client_event_id ?? value.client_event_id
-				: value.client_event_id;
+			const clientID =
+				value.type === "error"
+					? (error.client_event_id ?? value.client_event_id)
+					: value.client_event_id;
 			if (
-				pendingGreeting && clientID === pendingGreeting.id &&
+				pendingGreeting &&
+				clientID === pendingGreeting.id &&
 				value.type !== "session.commentary.appended"
 			) {
 				diagnostic({
-					stage: value.type === "error"
-						? "greeting_rejected"
-						: "greeting_accepted",
+					stage:
+						value.type === "error" ? "greeting_rejected" : "greeting_accepted",
 					correlated: true,
 					elapsedMs: Date.now() - pendingGreeting.started,
 					...(value.type === "error"
 						? {
-							code: "provider_error",
-							providerCode: allowed(error.code, providerCodes),
-							providerType: allowed(error.type, providerTypes),
-							providerParam: allowed(error.param, providerParams),
-						}
+								code: "provider_error",
+								providerCode: allowed(error.code, providerCodes),
+								providerType: allowed(error.type, providerTypes),
+								providerParam: allowed(error.param, providerParams),
+							}
 						: {}),
 				});
 				pendingGreeting = undefined;
 				return;
 			}
 			if (value.type === "session.instructions.appended") return;
-			const started = typeof clientID === "string"
-				? sentCommentary.get(clientID)
-				: undefined;
+			const started =
+				typeof clientID === "string" ? sentCommentary.get(clientID) : undefined;
 			if (typeof clientID === "string") sentCommentary.delete(clientID);
 			diagnostic({
-				stage: value.type === "session.commentary.appended"
-					? "commentary_accepted"
-					: started === undefined
-					? "provider_error"
-					: "commentary_rejected",
+				stage:
+					value.type === "session.commentary.appended"
+						? "commentary_accepted"
+						: started === undefined
+							? "provider_error"
+							: "commentary_rejected",
 				correlated: started !== undefined,
 				...(started === undefined ? {} : { elapsedMs: Date.now() - started }),
 				...(value.type === "error"
 					? {
-						code: "provider_error",
-						providerCode: allowed(error.code, providerCodes),
-						providerType: allowed(error.type, providerTypes),
-						providerParam: allowed(error.param, providerParams),
-					}
+							code: "provider_error",
+							providerCode: allowed(error.code, providerCodes),
+							providerType: allowed(error.type, providerTypes),
+							providerParam: allowed(error.param, providerParams),
+						}
 					: {}),
 			});
 			return;
@@ -420,11 +429,13 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 			const seconds = record(value.usage).seconds;
 			finish({
 				finalized: true,
-				reason: typeof value.reason === "string"
-					? value.reason.slice(0, 80)
-					: "closed",
-				...(typeof seconds === "number" && Number.isFinite(seconds) &&
-						seconds >= 0
+				reason:
+					typeof value.reason === "string"
+						? value.reason.slice(0, 80)
+						: "closed",
+				...(typeof seconds === "number" &&
+				Number.isFinite(seconds) &&
+				seconds >= 0
 					? { seconds }
 					: {}),
 			});
@@ -451,10 +462,13 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 		}
 		if (value.type !== "session.delegation.created") {
 			if (
-				typeof value.delta !== "string" || value.delta.length > 4_096 ||
+				typeof value.delta !== "string" ||
+				value.delta.length > 4_096 ||
 				typeof value.start_ms !== "number" ||
-				!Number.isFinite(value.start_ms) || value.start_ms < 0 ||
-				typeof value.end_ms !== "number" || !Number.isFinite(value.end_ms) ||
+				!Number.isFinite(value.start_ms) ||
+				value.start_ms < 0 ||
+				typeof value.end_ms !== "number" ||
+				!Number.isFinite(value.end_ms) ||
 				value.end_ms < value.start_ms
 			) {
 				diagnostic({ stage: "message_ignored", code: "invalid_transcript" });
@@ -462,9 +476,10 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 			}
 			diagnostic({ stage: "transcript_accepted" });
 			transcript.push({
-				speaker: value.type === "session.input_transcript.delta"
-					? "user"
-					: "assistant",
+				speaker:
+					value.type === "session.input_transcript.delta"
+						? "user"
+						: "assistant",
 				text: value.delta,
 				startMs: value.start_ms,
 				endMs: value.end_ms,
@@ -473,20 +488,25 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 			while (
 				transcript.length > 128 ||
 				transcript.reduce((n, row) => n + row.text.length, 0) > 16_000
-			) transcript.shift();
+			)
+				transcript.shift();
 			return;
 		}
 		const delegation = record(value.delegation);
 		if (
-			delegation.target !== "client" || typeof delegation.id !== "string" ||
-			!delegation.id || delegation.id.length > 256 ||
+			delegation.target !== "client" ||
+			typeof delegation.id !== "string" ||
+			!delegation.id ||
+			delegation.id.length > 256 ||
 			typeof value.offset_ms !== "number" ||
-			!Number.isFinite(value.offset_ms) || value.offset_ms < 0
+			!Number.isFinite(value.offset_ms) ||
+			value.offset_ms < 0
 		) {
 			diagnostic({ stage: "delegation_ignored", code: "invalid_delegation" });
 			return;
 		}
-		const delegationID = delegation.id, offsetMs = value.offset_ms;
+		const delegationID = delegation.id,
+			offsetMs = value.offset_ms;
 		if (delegations.has(delegationID)) {
 			diagnostic({ stage: "delegation_ignored", code: "duplicate" });
 			return;
@@ -497,75 +517,88 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 		}
 		delegations.add(delegationID);
 		pending++;
-		const context = transcript.filter((row) => row.startMs <= offsetMs).map((
-			row,
-		) => ({ ...row }));
+		const context = transcript
+			.filter((row) => row.startMs <= offsetMs)
+			.map((row) => ({ ...row }));
 		diagnostic({
 			stage: "delegation_accepted",
 			code: context.length ? "with_context" : "empty_context",
 		});
-		queue = queue.then(async () => {
-			if (closing || terminal) return;
-			const started = Date.now();
-			diagnostic({ stage: "execution_started" });
-			try {
-				if (
-					!await bounded(() => options.authorize(), 2_000, cancellation.signal)
-				) {
-					void close();
-					return;
-				}
-				const result = await bounded(
-					(signal) =>
-						options.execute({
-							delegationID,
-							offsetMs,
-							transcript: context,
-							signal,
-						}),
-					workMs,
-					cancellation.signal,
-				);
-				if (
-					!await bounded(() => options.authorize(), 2_000, cancellation.signal)
-				) {
-					void close();
-					return;
-				}
-				// A UTF-8 byte cap below 500 is conservative even for unusual tokenizer inputs.
-				if (
-					typeof result !== "string" || !result.trim() ||
-					new TextEncoder().encode(result).length > 480
-				) throw new Error("Invalid voice result");
-				diagnostic({
-					stage: "execution_completed",
-					elapsedMs: Date.now() - started,
-				});
-				append(delegationID, result);
-			} catch (error) {
-				diagnostic({
-					stage: "execution_failed",
-					elapsedMs: Date.now() - started,
-					code: error instanceof VoiceExecutionError
-						? error.code
-						: error instanceof Error &&
-								["Canceled", "Deadline"].includes(error.message)
-						? "deadline_or_cancelled"
-						: "operation_failed",
-				});
-				if (!closing && !terminal) {
-					append(
-						delegationID,
-						"The operation's outcome is unconfirmed. A requested change may already have been saved. Tell the user you could not confirm completion; do not claim success or failure, and do not retry the change. Verify the current state with a read before proposing any further change.",
-						true,
+		queue = queue
+			.then(async () => {
+				if (closing || terminal) return;
+				const started = Date.now();
+				diagnostic({ stage: "execution_started" });
+				try {
+					if (
+						!(await bounded(
+							() => options.authorize(),
+							2_000,
+							cancellation.signal,
+						))
+					) {
+						void close();
+						return;
+					}
+					const result = await bounded(
+						(signal) =>
+							options.execute({
+								delegationID,
+								offsetMs,
+								transcript: context,
+								signal,
+							}),
+						workMs,
+						cancellation.signal,
 					);
+					if (
+						!(await bounded(
+							() => options.authorize(),
+							2_000,
+							cancellation.signal,
+						))
+					) {
+						void close();
+						return;
+					}
+					// A UTF-8 byte cap below 500 is conservative even for unusual tokenizer inputs.
+					if (
+						typeof result !== "string" ||
+						!result.trim() ||
+						new TextEncoder().encode(result).length > 480
+					)
+						throw new Error("Invalid voice result");
+					diagnostic({
+						stage: "execution_completed",
+						elapsedMs: Date.now() - started,
+					});
+					append(delegationID, result);
+				} catch (error) {
+					diagnostic({
+						stage: "execution_failed",
+						elapsedMs: Date.now() - started,
+						code:
+							error instanceof VoiceExecutionError
+								? error.code
+								: error instanceof Error &&
+										["Canceled", "Deadline"].includes(error.message)
+									? "deadline_or_cancelled"
+									: "operation_failed",
+					});
+					if (!closing && !terminal) {
+						append(
+							delegationID,
+							"The operation's outcome is unconfirmed. A requested change may already have been saved. Tell the user you could not confirm completion; do not claim success or failure, and do not retry the change. Verify the current state with a read before proposing any further change.",
+							true,
+						);
+					}
+				} finally {
+					pending--;
 				}
-			} finally {
-				pending--;
-			}
-		}).catch(() => {
-			void close();
-		});
+			})
+			.catch(() => {
+				void close();
+			});
 	};
 	const lost = () => finish({ finalized: false, reason: "connection_lost" });
 	const listeners: [string, (event: { data?: unknown }) => void][] = [
@@ -576,9 +609,12 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 	for (const [type, listener] of listeners) {
 		socket.addEventListener(type, listener);
 	}
-	const lifeTimer = setTimeout(() => {
-		void close();
-	}, duration(options.limits?.lifetimeMs, 900_000));
+	const lifeTimer = setTimeout(
+		() => {
+			void close();
+		},
+		duration(options.limits?.lifetimeMs, 900_000),
+	);
 	try {
 		socket.accept();
 		diagnostic({ stage: "socket_accepted" });
@@ -592,13 +628,15 @@ export const attachLiveSideband = async (options: SidebandOptions) => {
 	if (!terminal && !closing) {
 		pendingGreeting = { id: crypto.randomUUID(), started: Date.now() };
 		try {
-			socket.send(JSON.stringify({
-				type: "session.instructions.append",
-				event_id: pendingGreeting.id,
-				delegation_id: null,
-				content:
-					"Immediately greet the user naturally in English without waiting for them to speak. Choose your own brief wording appropriate to the conversation so far, including whether this is a new conversation or a continuation. Then pause and listen. Preserve all existing instructions. Do not look up data or delegate work for this greeting.",
-			}));
+			socket.send(
+				JSON.stringify({
+					type: "session.instructions.append",
+					event_id: pendingGreeting.id,
+					delegation_id: null,
+					content:
+						"Immediately greet the user naturally in English without waiting for them to speak. Choose your own brief wording appropriate to the conversation so far, including whether this is a new conversation or a continuation. Then pause and listen. Preserve all existing instructions. Do not look up data or delegate work for this greeting.",
+				}),
+			);
 			diagnostic({ stage: "greeting_sent" });
 		} catch {
 			pendingGreeting = undefined;

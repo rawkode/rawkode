@@ -56,8 +56,8 @@ const validatedHTMLAttributes = (
 					emptyToNull && value === "" ? null : value,
 				);
 				return result.success
-					? result.data ?? attribute.default ?? null
-					: attribute.default ?? null;
+					? (result.data ?? attribute.default ?? null)
+					: (attribute.default ?? null);
 			},
 		};
 	}
@@ -159,7 +159,7 @@ export const EntityNode = Node.create({
 		const entity = node.attrs.entity;
 		const canonical = entity?.version === 1;
 		const label = canonical
-			? entity.displayText ?? entity.fallbackLabel
+			? (entity.displayText ?? entity.fallbackLabel)
 			: entity?.label;
 		const prefix = canonical && entity.presentation === "link" ? "" : "@";
 		return [
@@ -198,12 +198,16 @@ export const canConvertSelectionToCode = (
 const SafeCodeBlock = CodeBlock.extend({
 	addCommands() {
 		return {
-			setCodeBlock: (attrs) => ({ state, commands }) =>
-				canConvertSelectionToCode(state) &&
-				commands.setNode(this.name, attrs),
-			toggleCodeBlock: (attrs) => ({ state, commands }) =>
-				canConvertSelectionToCode(state) &&
-				commands.toggleNode(this.name, "paragraph", attrs),
+			setCodeBlock:
+				(attrs) =>
+				({ state, commands }) =>
+					canConvertSelectionToCode(state) &&
+					commands.setNode(this.name, attrs),
+			toggleCodeBlock:
+				(attrs) =>
+				({ state, commands }) =>
+					canConvertSelectionToCode(state) &&
+					commands.toggleNode(this.name, "paragraph", attrs),
 		};
 	},
 	addInputRules() {
