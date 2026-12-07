@@ -2,7 +2,7 @@
  * Generates /public/og.png at build time using sharp (SVG → PNG + photo composite).
  * Mirrors the site's gig-poster system: ink background, pink name, and a
  * pink/black duotone portrait with a halftone screen.
- * Run with: deno task generate-og
+ * Run with: bun run generate-og
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -79,5 +79,5 @@ async function generate() {
 
 generate().catch((err) => {
   console.error('✗ Failed to generate og.png:', err.message);
-  Deno.exit(1);
+  process.exit(1);
 });
