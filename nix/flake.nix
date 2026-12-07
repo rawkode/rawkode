@@ -69,10 +69,9 @@
     };
     flatpaks.url = "github:gmodena/nix-flatpak";
 
-    lanzaboote = {
-      url = "github:nix-community/lanzaboote";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # Lanzaboote keeps its own nixpkgs so lzbt and the stub come from
+    # nix-community.cachix.org instead of compiling locally.
+    lanzaboote.url = "github:nix-community/lanzaboote";
     nix-index-database = {
       url = "github:nix-community/nix-index-database";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -115,7 +114,8 @@
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Waddle keeps its own nixpkgs so store paths match waddle-social.cachix.org.
-    waddle.url = "github:waddle-social/waddle";
+    # Waddle tracks main and keeps its own nixpkgs so store paths match
+    # waddle-social.cachix.org once CI has pushed that commit.
+    waddle.url = "github:waddle-social/waddle/main";
   };
 }
