@@ -27,10 +27,13 @@ env: {
 // is no Nix runtime here to provide them).
 _hostPath: PATH: schema.#EnvPassthrough & {cuenvPassthrough: true}
 
-// The iac tasks run cuenv itself, which resolves infrastructure.cue's
-// 1Password references with the service account token in CI.
+// The iac tasks run cuenv itself. It resolves infrastructure.cue's Infisical
+// references with the OIDC login the infisical contributors export, and the
+// production CLOUDFLARE_API_TOKEN from 1Password with the service account.
 _infrastructureEnv: _hostPath & {
-	OP_SERVICE_ACCOUNT_TOKEN: schema.#EnvPassthrough & {cuenvPassthrough: true}
+	OP_SERVICE_ACCOUNT_TOKEN:      schema.#EnvPassthrough & {cuenvPassthrough: true}
+	INFISICAL_AUTH_JWT:            schema.#EnvPassthrough & {cuenvPassthrough: true}
+	INFISICAL_MACHINE_IDENTITY_ID: schema.#EnvPassthrough & {cuenvPassthrough: true}
 }
 
 _infrastructureInputs: ["env.cue", "infrastructure.cue"]
@@ -137,7 +140,8 @@ tasks: {
 
 		plan: schema.#Task & {
 			description: "Plan production infrastructure (Secrets Store), changing nothing"
-			env:         _infrastructureEnv
+			labels: ["infisical"]
+			env: _infrastructureEnv
 			command:     "cuenv"
 			args: ["-e", "production", "infrastructure", "plan"]
 			hermetic: false
@@ -146,7 +150,8 @@ tasks: {
 
 		apply: schema.#Task & {
 			description: "Apply production infrastructure (Secrets Store)"
-			env:         _infrastructureEnv
+			labels: ["infisical"]
+			env: _infrastructureEnv
 			command:     "cuenv"
 			args: ["-e", "production", "infrastructure", "apply", "--yes"]
 			hermetic: false
@@ -259,6 +264,19 @@ ci: {
 	contributors: [
 		c.#CuenvRelease,
 		c.#OnePassword,
+		// The iac tasks read Infisical through a nested cuenv, so the outer run
+		// sees no Infisical references: key the login on their label instead.
+		// The OIDC token goes only to jobs that run them.
+		schema.#Contributor & {
+			id: "infisical-oidc"
+			when: taskLabels: ["infisical"]
+			tasks: (c.#InfisicalOidc & {#identityId: "${{ vars.INFISICAL_MACHINE_IDENTITY_ID }}"}).tasks
+		},
+		schema.#Contributor & {
+			id: "infisical"
+			when: taskLabels: ["infisical"]
+			tasks: c.#Infisical.tasks
+		},
 		_bun,
 	]
 	provider: github: permissions: {
