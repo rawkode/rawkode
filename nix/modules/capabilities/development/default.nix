@@ -19,6 +19,7 @@ mkCapability {
     })
     datumctl.home
     deno.home
+    dern.home
     devenv.home
     direnv.home
     go.home

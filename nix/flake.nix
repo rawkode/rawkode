@@ -42,6 +42,10 @@
     eloquawk.url = "github:korora-tech/eloquawk";
     flipper.url = "github:korora-tech/flipper";
     rockhopper.url = "github:korora-tech/rockhopper";
+    dern = {
+      url = "github:rawkode-academy/rawkode-academy?dir=projects/dern";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     coreweave = {
       url = "github:coreweave/coreweave.nix";
       inputs.nixpkgs.follows = "nixpkgs-stable";
@@ -87,6 +91,10 @@
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     llm-agents.url = "github:numtide/llm-agents.nix";
+    security-audit-skill = {
+      url = "github:cloudflare/security-audit-skill";
+      flake = false;
+    };
     nur = {
       url = "github:nix-community/NUR";
       inputs.nixpkgs.follows = "nixpkgs";

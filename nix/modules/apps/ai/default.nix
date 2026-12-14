@@ -107,6 +107,30 @@ mkApp {
           };
         }) agentSkillDirs
       ) (builtins.attrNames skills);
+      # Skills from other repositories, each with the agents that should load it.
+      externalSkills = {
+        security-audit = {
+          source = "${inputs.security-audit-skill}/skills/security-audit";
+          dirs = [
+            ".claude/skills"
+            ".codex/skills"
+            # Read by the Antigravity app, CLI (agy) and IDE.
+            ".gemini/config/skills"
+          ];
+        };
+      };
+      externalSkillFiles = lib.concatLists (
+        lib.mapAttrsToList (
+          name: skill:
+          map (dir: {
+            name = "${dir}/${name}";
+            value = {
+              inherit (skill) source;
+              force = true;
+            };
+          }) skill.dirs
+        ) externalSkills
+      );
     in
     {
       options.rawkOS.apps.ai.cliPackages.enable = lib.mkEnableOption "AI CLI packages" // {
@@ -145,7 +169,7 @@ mkApp {
           agentPackages.paperclip
         ];
 
-        home.file = builtins.listToAttrs skillFiles // {
+        home.file = builtins.listToAttrs (skillFiles ++ externalSkillFiles) // {
           "AGENTS.md" = {
             source = ./AGENTS.md;
             force = true;
