@@ -3,10 +3,13 @@ let
     extra-substituters = [
       "https://cache.numtide.com"
       "https://korora-tech.cachix.org"
+      # Packages built from the rawkode/rawkode monorepo, such as multipass and kree.
+      "https://rawkode.cachix.org"
     ];
     extra-trusted-public-keys = [
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
       "korora-tech.cachix.org-1:42bs8TVW3uvxvMnuJtkXP5lkHFK7++Sral9uRDautuA="
+      "rawkode.cachix.org-1:nwQjQZTLiuoIg5NGtQpWNleAPdCaI1eteoxhj//Ge0o="
     ];
   };
 
