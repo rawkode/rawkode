@@ -10,6 +10,10 @@
     };
 
   inputs = {
+    # Inputs consumed for their packages keep their own nixpkgs so store paths
+    # match the caches their maintainers push to; a follows would rebuild them
+    # locally against this nixpkgs. Follows are only used for inputs consumed
+    # as modules or libraries, which evaluate against this flake's pkgs anyway.
     # Primary channel for the whole system.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     # Older channels kept only so individual packages can be pinned off
@@ -42,10 +46,7 @@
     eloquawk.url = "github:korora-tech/eloquawk";
     flipper.url = "github:korora-tech/flipper";
     rockhopper.url = "github:korora-tech/rockhopper";
-    dern = {
-      url = "github:rawkode-academy/rawkode-academy?dir=projects/dern";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    dern.url = "github:rawkode-academy/rawkode-academy?dir=projects/dern";
     coreweave = {
       url = "github:coreweave/coreweave.nix";
       inputs.nixpkgs.follows = "nixpkgs-stable";
@@ -59,18 +60,9 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    datumctl = {
-      url = "github:datum-cloud/datumctl/v0.18.2";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    kree = {
-      url = "path:../apps/kree";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    multipass = {
-      url = "path:../apps/multipass";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    datumctl.url = "github:datum-cloud/datumctl/v0.18.2";
+    kree.url = "path:../apps/kree";
+    multipass.url = "path:../apps/multipass";
     flatpaks.url = "github:gmodena/nix-flatpak";
 
     # Lanzaboote keeps its own nixpkgs so lzbt and the stub come from
@@ -84,8 +76,7 @@
       url = "github:NixOS/nixos-hardware/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # The cachix branches track the newest commit with prebuilt binaries. These
-    # inputs keep their own nixpkgs so store paths match the upstream caches.
+    # The cachix branches track the newest commit with prebuilt binaries.
     luciole.url = "github:noctalia-dev/luciole/cachix";
     noctalia.url = "github:noctalia-dev/noctalia/cachix";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
@@ -114,10 +105,7 @@
       url = "github:nix-systems/default";
     };
     firefox-nightly.url = "github:nix-community/flake-firefox-nightly";
-    browser-previews = {
-      url = "github:nix-community/browser-previews";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    browser-previews.url = "github:nix-community/browser-previews";
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
