@@ -820,7 +820,8 @@ async fn receive_claim(
                 }
             }
         }
-        stream.read(&mut extra).await?;
+        // Wait for the peer to send anything or close; the byte count is irrelevant.
+        let _ = stream.read(&mut extra).await?;
         Ok(())
     })
     .await;
