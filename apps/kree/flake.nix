@@ -21,7 +21,16 @@
       {
         packages.default = pkgs.stdenv.mkDerivation {
           name = appName;
-          src = ./.;
+          # Only the SwiftPM inputs, so editor and local files never change the
+          # store path and hosts can substitute the build CI pushes.
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [
+              ./Package.swift
+              ./Sources
+              ./Tests
+            ];
+          };
 
           buildInputs =
             with pkgs;
