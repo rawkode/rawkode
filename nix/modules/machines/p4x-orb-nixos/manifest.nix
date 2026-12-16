@@ -5,7 +5,6 @@
     primaryUser = "rawkode";
     capabilities = [
       "foundation"
-      "peripherals-multipass"
       "development"
     ];
     disabledCapabilities = [ ];

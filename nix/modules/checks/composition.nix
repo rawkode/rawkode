@@ -119,6 +119,9 @@ let
     && c.programs.kdeconnect.enable
     && c.stylix.enable
     && lib.all (h: h.stylix.enable) (builtins.attrValues c.home-manager.users);
+  # Multipass is deliberately limited to these hosts.
+  multipassNixos = [ "p4x-desktop-nixos" ];
+  multipassDarwin = [ "CW-FCXFN4YC0W-L" ];
   multipass =
     c:
     if c ? fileSystems then
@@ -149,9 +152,9 @@ let
       builtins.attrValues graphicalNixos
     )) "Graphical NixOS hosts must retain desktop services and integrated theming";
     assert lib.assertMsg (lib.all (v: multipass v.config) (
-      builtins.attrValues inputs.self.nixosConfigurations
-      ++ builtins.attrValues inputs.self.darwinConfigurations
-    )) "Every host must retain Multipass packages and platform integration";
+      lib.attrValues (lib.getAttrs multipassNixos inputs.self.nixosConfigurations)
+      ++ lib.attrValues (lib.getAttrs multipassDarwin inputs.self.darwinConfigurations)
+    )) "Multipass hosts must retain Multipass packages and platform integration";
     assert lib.assertMsg (
       orbPreferences orbHome == orbPreferences orbStandalone
     ) "OrbStack's integrated and standalone Home Manager preferences must agree";
@@ -167,10 +170,14 @@ let
     assert lib.assertMsg (
       orb.environment.variables.EDITOR == orbHome.home.sessionVariables.EDITOR
     ) "The primary user's editor must also configure the system environment";
-    assert lib.assertMsg (lib.all (
-      machine:
-      builtins.elem "peripherals-multipass" (resolver.resolveMachineCapabilityNames { inherit machine; })
-    ) (builtins.attrNames inputs.self.machineManifests)) "All existing hosts must retain Multipass";
+    assert lib.assertMsg (lib.all
+      (
+        machine:
+        builtins.elem "peripherals-multipass" (resolver.resolveMachineCapabilityNames { inherit machine; })
+        == builtins.elem machine (multipassNixos ++ multipassDarwin)
+      )
+      (builtins.attrNames inputs.self.machineManifests)
+    ) "Only the Multipass hosts may enable Multipass";
     true;
 
   # Force each complete system/activation derivation, including other platforms.
