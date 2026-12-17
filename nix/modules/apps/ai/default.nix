@@ -195,7 +195,6 @@ mkApp {
         home.packages = lib.optionals cfg.cliPackages.enable [
           agentPackages.antigravity-hub
           agentPackages.ccusage
-          agentPackages.paperclip
         ];
 
         home.file = builtins.listToAttrs (skillFiles ++ externalSkillFiles) // {
