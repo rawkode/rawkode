@@ -122,7 +122,6 @@ in
 
       extraPlugins = [
         (officialPlugin "advanced-delegation")
-        (officialPlugin "google")
         (officialPlugin "google-meet")
         (plugin "cua-spaces" inputs.hermes-cua-spaces)
       ];
@@ -152,5 +151,16 @@ in
     # obsidian is a portable Agent Plugin (plugin.json and skills, no
     # plugin.yaml), which extraPlugins refuses, so link it directly.
     home.file.".hermes/plugins/obsidian".source = "${inputs.obsidian-skills}/plugins/obsidian";
+
+    # Hermes stages model-provider plugins by copying them into its runtime
+    # directory and renaming the copy into place. A copy of a Nix store path
+    # keeps its read-only directories, and renaming a read-only directory
+    # fails, so the google provider is installed as a writable copy instead
+    # of an extraPlugins link.
+    home.activation.hermesGooglePlugin = lib.hm.dag.entryAfter [ "hermesAgentSetup" ] ''
+      target="$HOME/.hermes/plugins/google"
+      run rm -rf "$target"
+      run cp -r --no-preserve=mode,ownership ${inputs.hermes-official-plugins}/google "$target"
+    '';
   };
 }
