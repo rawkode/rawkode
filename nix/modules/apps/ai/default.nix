@@ -18,9 +18,35 @@ mkApp {
       system = pkgs.stdenv.hostPlatform.system;
       agentPackages = inputs.llm-agents.packages.${system};
       localPackages = inputs.self.packages.${system};
+      # Hermes' Google Workspace skills import these at runtime; the wrapper
+      # exports the extended environment as HERMES_PYTHON for skills and workers.
+      hermesAgent = agentPackages.hermes-agent.withPythonPackages (ps: [
+        ps.google-api-python-client
+        ps.google-auth-oauthlib
+        ps.google-auth-httplib2
+      ]);
     in
     {
       config = lib.mkMerge [
+        (lib.mkIf cfg.hermes.enable {
+          home.packages = [
+            hermesAgent
+            agentPackages.hermes-desktop
+          ];
+
+          # Keep Hermes' gateway under systemd so Desktop can attach to the wrapped
+          # Nix CLI. Its unmanaged bootstrap starts bare sys.executable, which lacks
+          # the Python dependencies supplied by the hermes-agent wrapper.
+          systemd.user.services.hermes-gateway = {
+            Unit.Description = "Hermes Agent gateway";
+            Service = {
+              ExecStart = "${lib.getExe hermesAgent} gateway run --quiet";
+              Restart = "on-failure";
+              RestartSec = 5;
+            };
+            Install.WantedBy = [ "default.target" ];
+          };
+        })
         (lib.mkIf cfg.cliPackages.enable {
           home.packages = [
             agentPackages.amp
@@ -136,6 +162,9 @@ mkApp {
       options.rawkOS.apps.ai.cliPackages.enable = lib.mkEnableOption "AI CLI packages" // {
         default = true;
       };
+
+      options.rawkOS.apps.ai.hermes.enable =
+        lib.mkEnableOption "the Hermes agent, its desktop app, and its gateway service";
 
       options.rawkOS.apps.ai.bb.enable =
         lib.mkEnableOption "the bb agentic IDE and its background user service";
