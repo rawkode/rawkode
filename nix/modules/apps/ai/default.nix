@@ -20,11 +20,41 @@ mkApp {
       localPackages = inputs.self.packages.${system};
       # Hermes' Google Workspace skills import these at runtime; the wrapper
       # exports the extended environment as HERMES_PYTHON for skills and workers.
-      hermesAgent = agentPackages.hermes-agent.withPythonPackages (ps: [
+      hermesWithGoogle = agentPackages.hermes-agent.withPythonPackages (ps: [
         ps.google-api-python-client
         ps.google-auth-oauthlib
         ps.google-auth-httplib2
       ]);
+      # Hermes' agent screen runs TigerVNC's Xvnc with a minimal Xfce session
+      # and only knows how to install them through apt, dnf or pacman. Provide
+      # the binaries its launcher execs on Hermes' own PATH rather than the
+      # user's, so the Xfce tools do not leak into the desktop session.
+      hermesScreenPackages = with pkgs; [
+        dbus
+        setxkbmap
+        tigervnc
+        xauth
+        xdpyinfo
+        xfce4-panel
+        xfce4-settings
+        xfce4-terminal
+        xfdesktop
+        xfwm4
+        xprop
+        xset
+        xsetroot
+      ];
+      hermesAgent = pkgs.symlinkJoin {
+        name = "hermes-agent-${hermesWithGoogle.version}";
+        paths = [ hermesWithGoogle ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          for bin in $out/bin/*; do
+            wrapProgram "$bin" --suffix PATH : ${lib.makeBinPath hermesScreenPackages}
+          done
+        '';
+        inherit (hermesWithGoogle) meta;
+      };
     in
     {
       config = lib.mkMerge [
