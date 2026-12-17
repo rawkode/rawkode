@@ -50,6 +50,8 @@ Tapping a work event opens it in the work profile's calendar app only when Today
 
 ## Releases
 
+For a test build, open a successful [Today for Android Actions run](https://github.com/Rawkode/Rawkode/actions/workflows/today.yml) and download `today-debug.apk` from **Artifacts**. The workflow runs on Today changes in pull requests and on `main`, and can also be run manually. No release signing secrets are needed for this debug APK. It cannot update an installed copy signed with a different key.
+
 Push a tag such as `today/0.1.0` to run the GitHub Actions release workflow. It runs the unit tests, builds and signs a release APK, and publishes it as `today-0.1.0.apk` on a GitHub release named `today/0.1.0`. Tags must use numeric `MAJOR.MINOR.PATCH` components; minor and patch must be below 1000, and `MAJOR * 1000000 + MINOR * 1000 + PATCH` must be between 1 and 2100000000. This value becomes Android's `versionCode`, so release versions must increase.
 
 Before the first release, create a persistent Android signing keystore and configure these repository Actions secrets:
