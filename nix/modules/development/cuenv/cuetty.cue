@@ -1,17 +1,18 @@
 package cuetty
 
-titlebar: false
+titlebar: bool | false
 font: {
-	family: "Monaspace Argon"
-	size:   16
+	family: string | *"Monaspace Argon"
+	size:   int | *16
 }
 padding: {
-	top:    16
-	right:  16
-	bottom: 16
-	left:   16
+	top:    int | *16
+	right:  int | *16
+	bottom: int | *16
+	left:   int | *16
 }
-transparency: 32
+transparency: int | *32
 keybindings: {
-	palette: "ctrl-k"
+	palette: string | "ctrl-k"
 }
+

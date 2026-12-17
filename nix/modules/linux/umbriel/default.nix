@@ -135,6 +135,11 @@ mkApp {
         "spawn noctalia msg screenshot-region --no-annotate --copy-to-clipboard --save-to-file"
         + " --pipe-to-command --format png --pipe-command '${lib.getExe pkgs.satty} --filename - --copy-command ${lib.getExe' pkgs.wl-clipboard "wl-copy"}'"
       );
+      castHighlight =
+        if config.stylix.enable or false then
+          "${config.lib.stylix.colors.withHashtag.base08}FF"
+        else
+          "#E5484DFF";
       workspaceBinds = lib.listToAttrs (
         lib.concatMap (
           n:
@@ -344,6 +349,15 @@ mkApp {
               blur = false;
               border_width = 0;
               shadow = false;
+            }
+            {
+              # Frames a window while it is shared or captured. The frame is
+              # not part of the captured image, so viewers never see it. Whole
+              # output shares do not match.
+              match.is_cast_target = true;
+              border_width = 4;
+              border_color_focused = castHighlight;
+              border_color_unfocused = castHighlight;
             }
           ];
 
