@@ -135,6 +135,11 @@ in
         auth = "oauth";
       };
 
+      settings.sessions = {
+        auto_archive = true;
+        auto_archive_days = 7;
+      };
+
       # Deep-merged into config.yaml; settings changed in the app survive,
       # but this list replaces whatever plugins.enabled holds at runtime.
       # google is a model provider and cua-spaces a terminal backend, so
