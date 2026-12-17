@@ -132,6 +132,43 @@ in
 
       settings.dashboard.font = "inter";
 
+      settings.delegation = {
+        backend = "model_map";
+        backends.model_map = {
+          default = "standard";
+          options = [
+            {
+              name = "fast";
+              description = "Fast, low-cost route for lookups, summaries, formatting, and mechanical edits.";
+              provider = "openai-codex";
+              model = "gpt-6-luna";
+              service_tier = "fast";
+            }
+            {
+              name = "standard";
+              description = "Balanced everyday route for well-specified feature slices, bug fixes, and research.";
+              provider = "google-ai-ultra";
+              model = "gemini-4-hydrogen";
+              reasoning_effort = "high";
+            }
+            {
+              name = "coding";
+              description = "Strong software-engineering route for multi-file implementation, refactors, and reviews.";
+              provider = "anthropic";
+              model = "claude-opus-5-5";
+              reasoning_effort = "high";
+            }
+            {
+              name = "deep";
+              description = "Maximum-reasoning route for hard debugging, architecture, and complex verification.";
+              provider = "openai-codex";
+              model = "gpt-6.3-astra";
+              reasoning_effort = "xhigh";
+            }
+          ];
+        };
+      };
+
       settings.desktop.font_family = "Inter";
 
       settings.display.message_reactions = true;
