@@ -138,6 +138,72 @@ in
 
       settings.terminal.font_family = "Monaspace Neon";
 
+      settings.moa = {
+        enabled = true;
+        default_preset = "Frontier";
+        degraded_reference_policy = "loud";
+        fanout = "user_turn";
+        reference_models = [
+          {
+            provider = "openai-codex";
+            model = "gpt-6.3-astra";
+            enabled = true;
+          }
+          {
+            provider = "anthropic";
+            model = "claude-opus-5-5";
+            enabled = true;
+          }
+        ];
+        aggregator = {
+          provider = "google-ai-ultra";
+          model = "gemini-4-neon";
+        };
+        presets = {
+          default = {
+            reference_models = [
+              {
+                provider = "openai-codex";
+                model = "gpt-6.1-sol";
+                enabled = true;
+              }
+              {
+                provider = "openai-codex";
+                model = "gpt-6-astra";
+                enabled = true;
+              }
+            ];
+            degraded_reference_policy = "loud";
+            fanout = "user_turn";
+            aggregator = {
+              provider = "anthropic";
+              model = "claude-opus-5-5";
+            };
+          };
+          Frontier = {
+            enabled = true;
+            reference_models = [
+              {
+                provider = "openai-codex";
+                model = "gpt-6.3-astra";
+                enabled = true;
+              }
+              {
+                provider = "anthropic";
+                model = "claude-opus-5-5";
+                enabled = true;
+              }
+            ];
+            aggregator = {
+              provider = "google-ai-ultra";
+              model = "gemini-4-neon";
+            };
+            degraded_reference_policy = "loud";
+            fanout = "user_turn";
+          };
+        };
+      };
+
       settings.mcp_servers.firecrawl = {
         url = "https://mcp.firecrawl.dev/v2/mcp-search";
         auth = "oauth";
