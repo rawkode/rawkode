@@ -130,6 +130,11 @@ in
 
       environment.PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
 
+      settings.mcp_servers.firecrawl = {
+        url = "https://mcp.firecrawl.dev/v2/mcp-search";
+        auth = "oauth";
+      };
+
       # Deep-merged into config.yaml; settings changed in the app survive,
       # but this list replaces whatever plugins.enabled holds at runtime.
       # google is a model provider and cua-spaces a terminal backend, so
