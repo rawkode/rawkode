@@ -130,6 +130,14 @@ in
 
       environment.PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
 
+      settings.dashboard.font = "inter";
+
+      settings.desktop.font_family = "Inter";
+
+      settings.display.message_reactions = true;
+
+      settings.terminal.font_family = "Monaspace Neon";
+
       settings.mcp_servers.firecrawl = {
         url = "https://mcp.firecrawl.dev/v2/mcp-search";
         auth = "oauth";
