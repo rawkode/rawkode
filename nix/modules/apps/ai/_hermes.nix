@@ -115,7 +115,10 @@ in
       inherit package;
       gateway.enable = true;
 
-      extraPackages = [ screenTools ];
+      extraPackages = [
+        pkgs.systemd
+        screenTools
+      ];
 
       extraPythonPackages = [
         cua
