@@ -103,7 +103,6 @@
     systems = {
       url = "github:nix-systems/default";
     };
-    browser-previews.url = "github:nix-community/browser-previews";
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";

@@ -285,11 +285,7 @@ mkApp {
               };
             }
             {
-              match.app_id = [
-                "^google-chrome-unstable$"
-                "^com\\.google\\.Chrome\\.unstable$"
-                "^firefox(-nightly)?$"
-              ];
+              match.app_id = "^vivaldi-snapshot$";
               default_workspace = 1;
               # Browsers restore their last maximized state on launch; open them
               # at the scrolling layout's default extent instead.

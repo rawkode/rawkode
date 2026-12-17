@@ -49,7 +49,6 @@ mkCapability {
           appBundles.chinstrap.home
           appBundles.eloquawk.home
           appBundles.github-copilot-app.home
-          appBundles.google-chrome-dev.home
           appBundles.rockhopper.home
           appBundles.sonora.home
 
@@ -88,7 +87,6 @@ mkCapability {
   ];
 
   darwin = with inputs.self; [
-    appBundles.google-chrome-dev.darwin
     appBundles.handy.darwin
     appBundles.onepassword.darwin
     appBundles.vivaldi-snapshot.darwin
