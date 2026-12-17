@@ -248,5 +248,12 @@ in
       run rm -rf "$target"
       run cp -r --no-preserve=mode,ownership ${inputs.hermes-official-plugins}/google "$target"
     '';
+
+    # Hermes Desktop persists minimize-to-tray outside config.yaml and writes it
+    # atomically via rename, so keep it a writable file rather than a store link.
+    home.activation.hermesDesktopMinimizeToTray = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run mkdir -p "$HOME/.config/Hermes"
+      run install -m 0644 ${pkgs.writeText "minimize-to-tray.json" ''{"enabled":true}''} "$HOME/.config/Hermes/minimize-to-tray.json"
+    '';
   };
 }
