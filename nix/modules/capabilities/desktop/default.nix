@@ -51,6 +51,7 @@ mkCapability {
           appBundles.github-copilot-app.home
           appBundles.rockhopper.home
           appBundles.sonora.home
+          appBundles.vivaldi-snapshot.home
 
           homeModules.dconf-editor
           homeModules.flatpak
