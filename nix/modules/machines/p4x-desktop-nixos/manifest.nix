@@ -104,9 +104,13 @@
         services.nordvpn.enable = true;
         users.users.rawkode.extraGroups = [ "nordvpn" ];
 
-        # bb's web UI and API, reachable from NetBird peers only. NetBird access
-        # policies decide which peers may connect.
-        networking.firewall.interfaces.wt0.allowedTCPPorts = [ 38886 ];
+        # bb's web UI and API (38886) and the Hermes Webapp (9120), reachable
+        # from NetBird peers only. NetBird access policies decide which peers
+        # may connect; Hermes also requires its own sign-in on this listener.
+        networking.firewall.interfaces.wt0.allowedTCPPorts = [
+          9120
+          38886
+        ];
       }
     ];
   };
