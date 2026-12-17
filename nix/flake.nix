@@ -81,6 +81,25 @@
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     llm-agents.url = "github:numtide/llm-agents.nix";
+    # Hermes keeps its own nixpkgs: its uv2nix Python set is locked against it.
+    # Pin a release tag; modules/apps/ai passes the matching version to the
+    # package, which otherwise reports 0.0.0 and fails plugins' requires_hermes.
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent/v1.0.6";
+      inputs.home-manager.follows = "home-manager";
+    };
+    hermes-official-plugins = {
+      url = "github:NousResearch/hermes-official-plugins";
+      flake = false;
+    };
+    hermes-cua-spaces = {
+      url = "github:trycua/hermes-cua-spaces";
+      flake = false;
+    };
+    obsidian-skills = {
+      url = "github:obsidianmd/obsidian-skills";
+      flake = false;
+    };
     security-audit-skill = {
       url = "github:cloudflare/security-audit-skill";
       flake = false;

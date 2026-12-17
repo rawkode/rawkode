@@ -1,0 +1,156 @@
+# Hermes Agent through its upstream Home Manager module. Kept out of
+# import-tree (leading underscore): ./default.nix imports it for the
+# rawkOS.apps.ai.hermes option.
+{
+  inputs,
+  lib,
+  pkgs,
+}:
+let
+  system = pkgs.stdenv.hostPlatform.system;
+
+  # The Hermes flake builds against its own nixpkgs, and plugin Python
+  # packages must come from the same interpreter and C runtime.
+  hermesPkgs = inputs.hermes-agent.inputs.nixpkgs.legacyPackages.${system};
+
+  # The flake reports 0.0.0 unless told otherwise, which fails every plugin's
+  # requires_hermes. Keep this in step with the tag flake.nix pins.
+  package = inputs.hermes-agent.packages.${system}.default.override {
+    version = "1.0.6";
+  };
+  pythonPackages = package.python.pkgs;
+
+  # cua-spaces needs the cua SDK, which nixpkgs does not package. Its wheel
+  # bundles a native CLI and library that only link the C and GCC runtimes.
+  cua = pythonPackages.buildPythonPackage rec {
+    pname = "cua";
+    version = "0.7.0";
+    format = "wheel";
+    src =
+      hermesPkgs.fetchurl
+        {
+          x86_64-linux = {
+            url = "https://files.pythonhosted.org/packages/fc/e0/c8cbb5aa2a7302bdb0ef1498dd099e8466919cdb65217215336a730c6e5e/cua-${version}-py3-none-manylinux_2_31_x86_64.whl";
+            hash = "sha256-7voUbc/LY59mBSuIyjOTpzZzW7F153MDJ+UDmNzc/DY=";
+          };
+          aarch64-linux = {
+            url = "https://files.pythonhosted.org/packages/ee/3a/0cc6d5f0a438edf74bd14e722543a89ba1258ac29042ba682c5ec2f1d65c/cua-${version}-py3-none-manylinux_2_31_aarch64.whl";
+            hash = "sha256-dlnYEfrIX0GdQdW2HvVveiaxMeVAyTKiTfd4hOUUTvI=";
+          };
+        }
+        .${system};
+    nativeBuildInputs = [ hermesPkgs.autoPatchelfHook ];
+    buildInputs = [ hermesPkgs.stdenv.cc.cc.lib ];
+    pythonImportsCheck = [ "cua" ];
+  };
+
+  # google-meet drives Chromium through Playwright. Hermes' venv already
+  # carries typing-extensions, and its build refuses an extra package that
+  # duplicates one, so pyee takes the venv's copy instead of its own.
+  pyee =
+    let
+      withoutTypingExtensions = lib.filter (dep: (dep.pname or "") != "typing-extensions");
+    in
+    pythonPackages.pyee.overridePythonAttrs (old: {
+      dependencies = withoutTypingExtensions (old.dependencies or [ ]);
+      propagatedBuildInputs = withoutTypingExtensions (old.propagatedBuildInputs or [ ]);
+      pythonImportsCheck = [ ];
+      dontCheckRuntimeDeps = true;
+      doCheck = false;
+    });
+  playwright = pythonPackages.playwright.overridePythonAttrs (old: {
+    dependencies = map (dep: if (dep.pname or "") == "pyee" then pyee else dep) (
+      old.dependencies or [ ]
+    );
+  });
+
+  # Hermes' plugin manager installs nothing into a Nix package, so plugins
+  # come from pinned flake inputs. extraPlugins links each one into
+  # ~/.hermes/plugins under its derivation name.
+  plugin =
+    name: src:
+    pkgs.runCommand name { } ''
+      ln -s ${src} $out
+    '';
+  officialPlugin = name: plugin name "${inputs.hermes-official-plugins}/${name}";
+
+  # The agent screen runs TigerVNC's Xvnc with a minimal Xfce session, and
+  # Hermes only installs those through apt, dnf or pacman. Link just their
+  # executables, so the Xfce desktop entries stay out of the app launcher.
+  screenTools = pkgs.runCommand "hermes-screen-tools" { } ''
+    mkdir -p $out/bin
+    for pkg in ${
+      lib.concatMapStringsSep " " lib.getBin (
+        with pkgs;
+        [
+          dbus
+          setxkbmap
+          tigervnc
+          xauth
+          xdpyinfo
+          xfce4-panel
+          xfce4-settings
+          xfce4-terminal
+          xfdesktop
+          xfwm4
+          xprop
+          xset
+          xsetroot
+        ]
+      )
+    }; do
+      ln -sf "$pkg"/bin/* $out/bin/
+    done
+  '';
+
+  # Point Playwright at the browsers built for the same release.
+  playwrightBrowsers = hermesPkgs.playwright-driver.browsers;
+in
+{
+  config = {
+    services.hermes-agent = {
+      enable = true;
+      inherit package;
+      gateway.enable = true;
+
+      extraPackages = [ screenTools ];
+
+      extraPythonPackages = [
+        cua
+        playwright
+      ];
+
+      extraPlugins = [
+        (officialPlugin "advanced-delegation")
+        (officialPlugin "google")
+        (officialPlugin "google-meet")
+        (plugin "cua-spaces" inputs.hermes-cua-spaces)
+      ];
+
+      environment.PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
+
+      # Deep-merged into config.yaml; settings changed in the app survive,
+      # but this list replaces whatever plugins.enabled holds at runtime.
+      # google is a model provider and cua-spaces a terminal backend, so
+      # both load without an entry; cua-spaces still needs one because it
+      # is user-installed.
+      settings.plugins.enabled = [
+        "advanced-delegation"
+        "cua-spaces"
+        "google-meet"
+        "obsidian"
+      ];
+    };
+
+    programs.hermes-agent = {
+      enable = true;
+      desktop.enable = true;
+    };
+
+    home.sessionVariables.PLAYWRIGHT_BROWSERS_PATH = "${playwrightBrowsers}";
+
+    # obsidian is a portable Agent Plugin (plugin.json and skills, no
+    # plugin.yaml), which extraPlugins refuses, so link it directly.
+    home.file.".hermes/plugins/obsidian".source = "${inputs.obsidian-skills}/plugins/obsidian";
+  };
+}

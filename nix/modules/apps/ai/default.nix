@@ -18,65 +18,15 @@ mkApp {
       system = pkgs.stdenv.hostPlatform.system;
       agentPackages = inputs.llm-agents.packages.${system};
       localPackages = inputs.self.packages.${system};
-      # Hermes' Google Workspace skills import these at runtime; the wrapper
-      # exports the extended environment as HERMES_PYTHON for skills and workers.
-      hermesWithGoogle = agentPackages.hermes-agent.withPythonPackages (ps: [
-        ps.google-api-python-client
-        ps.google-auth-oauthlib
-        ps.google-auth-httplib2
-      ]);
-      # Hermes' agent screen runs TigerVNC's Xvnc with a minimal Xfce session
-      # and only knows how to install them through apt, dnf or pacman. Provide
-      # the binaries its launcher execs on Hermes' own PATH rather than the
-      # user's, so the Xfce tools do not leak into the desktop session.
-      hermesScreenPackages = with pkgs; [
-        dbus
-        setxkbmap
-        tigervnc
-        xauth
-        xdpyinfo
-        xfce4-panel
-        xfce4-settings
-        xfce4-terminal
-        xfdesktop
-        xfwm4
-        xprop
-        xset
-        xsetroot
-      ];
-      hermesAgent = pkgs.symlinkJoin {
-        name = "hermes-agent-${hermesWithGoogle.version}";
-        paths = [ hermesWithGoogle ];
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-        postBuild = ''
-          for bin in $out/bin/*; do
-            wrapProgram "$bin" --suffix PATH : ${lib.makeBinPath hermesScreenPackages}
-          done
-        '';
-        inherit (hermesWithGoogle) meta;
+      hermes = import ./_hermes.nix {
+        inherit inputs lib pkgs;
       };
     in
     {
-      config = lib.mkMerge [
-        (lib.mkIf cfg.hermes.enable {
-          home.packages = [
-            hermesAgent
-            agentPackages.hermes-desktop
-          ];
+      imports = [ inputs.hermes-agent.homeManagerModules.default ];
 
-          # Keep Hermes' gateway under systemd so Desktop can attach to the wrapped
-          # Nix CLI. Its unmanaged bootstrap starts bare sys.executable, which lacks
-          # the Python dependencies supplied by the hermes-agent wrapper.
-          systemd.user.services.hermes-gateway = {
-            Unit.Description = "Hermes Agent gateway";
-            Service = {
-              ExecStart = "${lib.getExe hermesAgent} gateway run --quiet";
-              Restart = "on-failure";
-              RestartSec = 5;
-            };
-            Install.WantedBy = [ "default.target" ];
-          };
-        })
+      config = lib.mkMerge [
+        (lib.mkIf cfg.hermes.enable hermes.config)
         (lib.mkIf cfg.cliPackages.enable {
           home.packages = [
             agentPackages.amp

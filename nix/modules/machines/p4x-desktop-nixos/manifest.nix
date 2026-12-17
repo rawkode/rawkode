@@ -30,6 +30,15 @@
       modules = [
         {
           rawkOS.apps.ai.hermes.enable = true;
+          # Serve the Hermes Webapp to NetBird peers; the firewall admits 9120
+          # on wt0 only, and Hermes requires its password sign-in for any
+          # non-loopback bind.
+          services.hermes-agent.settings.webapp = {
+            enabled = true;
+            host = "0.0.0.0";
+            port = 9120;
+            public_url = "http://p4x-desktop-nixos.rka.internal:9120";
+          };
           rawkOS.apps.ai.bb.enable = true;
           # Listen on every interface so bb does not depend on the NetBird
           # interface existing at startup; the firewall below admits it on
