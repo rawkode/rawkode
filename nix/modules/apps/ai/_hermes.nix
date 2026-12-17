@@ -84,6 +84,8 @@ let
         with pkgs;
         [
           dbus
+          gnugrep
+          gnused
           setxkbmap
           tigervnc
           xauth
