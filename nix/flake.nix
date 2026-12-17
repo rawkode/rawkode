@@ -104,7 +104,6 @@
     systems = {
       url = "github:nix-systems/default";
     };
-    firefox-nightly.url = "github:nix-community/flake-firefox-nightly";
     browser-previews.url = "github:nix-community/browser-previews";
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";

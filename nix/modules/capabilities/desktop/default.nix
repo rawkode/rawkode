@@ -48,7 +48,6 @@ mkCapability {
           appBundles.antarctical.home
           appBundles.chinstrap.home
           appBundles.eloquawk.home
-          appBundles.firefox-nightly.home
           appBundles.flipper.home
           appBundles.github-copilot-app.home
           appBundles.google-chrome-dev.home
@@ -72,7 +71,6 @@ mkCapability {
     inputs.self.nixosModules.desktop-common
     inputs.self.nixosModules.greetd
     inputs.self.nixosModules.flatpak
-    inputs.self.nixosModules.firefox-nightly
     inputs.self.nixosModules.fonts
     inputs.self.nixosModules.desktop-defaults
     inputs.self.nixosModules.location
@@ -91,7 +89,6 @@ mkCapability {
   ];
 
   darwin = with inputs.self; [
-    appBundles.firefox-nightly.darwin
     appBundles.google-chrome-dev.darwin
     appBundles.handy.darwin
     appBundles.onepassword.darwin
