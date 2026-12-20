@@ -317,11 +317,11 @@
       },
       "locked": {
         "dir": "projects/dern",
-        "lastModified": 1797377124,
-        "narHash": "sha256-sWmZC9pg44sTKMiQLcuunw6yV5aR6IXh2y7GeDh+kxU=",
+        "lastModified": 1797798601,
+        "narHash": "sha256-zlXX72DD2STZM26uVVXMy0ZgpdLOp7X8FgocrSkDdNY=",
         "owner": "rawkode-academy",
         "repo": "rawkode-academy",
-        "rev": "d8c1d3b5e351e75d79d8d0069da180952f2e8cbb",
+        "rev": "462e3b9dc488be7e7f6a89b0c5d454073b8e7ac2",
         "type": "github"
       },
       "original": {
