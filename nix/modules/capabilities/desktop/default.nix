@@ -58,6 +58,7 @@ mkCapability {
           appBundles.antarctical.home
           appBundles.chinstrap.home
           appBundles.eloquawk.home
+          appBundles.espanso.home
           appBundles.github-copilot-app.home
           appBundles.rockhopper.home
           appBundles.sonora.home
@@ -78,6 +79,7 @@ mkCapability {
     inputs.self.nixosModules.audio
     inputs.self.nixosModules.bluetooth
     inputs.self.nixosModules.desktop-common
+    inputs.self.nixosModules.espanso
     inputs.self.nixosModules.greetd
     inputs.self.nixosModules.flatpak
     inputs.self.nixosModules.fonts
