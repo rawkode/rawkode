@@ -24,6 +24,8 @@ mkApp {
     {
       home.packages = with pkgs; [
         kind
+        # Provides `kubectl oidc-login`, which OIDC kubeconfigs call to sign in.
+        kubelogin-oidc
         kubectl
         kubectlKrew
         kubernetes-helm
@@ -31,6 +33,7 @@ mkApp {
         stern
         kubecolor
         kustomize
+        talosctl
       ];
 
       home.sessionPath = [

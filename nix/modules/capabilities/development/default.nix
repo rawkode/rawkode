@@ -25,10 +25,12 @@ mkCapability {
     go.home
     infisical.home
     just.home
+    kubernetes.home
     nh.home
     nix-dev.home
     python.home
     rust.home
+    scaleway.home
     swamp.home
   ];
 

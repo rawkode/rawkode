@@ -8,7 +8,6 @@ mkCapability {
   home = with inputs.self.appBundles; [
     doggo.home
     google-cloud.home
-    kubernetes.home
     podman.home
     teleport.home
   ];
