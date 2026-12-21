@@ -96,6 +96,12 @@
       url = "github:trycua/hermes-cua-spaces";
       flake = false;
     };
+    # OpenClaw's own packaging. Its package keeps the flake's nixpkgs so the
+    # gateway build matches what nix-openclaw tests.
+    nix-openclaw = {
+      url = "github:openclaw/nix-openclaw";
+      inputs.home-manager.follows = "home-manager";
+    };
     obsidian-skills = {
       url = "github:obsidianmd/obsidian-skills";
       flake = false;

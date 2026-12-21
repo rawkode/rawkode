@@ -21,12 +21,23 @@ mkApp {
       hermes = import ./_hermes.nix {
         inherit inputs lib pkgs;
       };
+      openclaw = import ./_openclaw.nix {
+        inherit
+          config
+          lib
+          pkgs
+          ;
+      };
     in
     {
-      imports = [ inputs.hermes-agent.homeManagerModules.default ];
+      imports = [
+        inputs.hermes-agent.homeManagerModules.default
+        inputs.nix-openclaw.homeManagerModules.openclaw
+      ];
 
       config = lib.mkMerge [
         (lib.mkIf cfg.hermes.enable hermes.config)
+        (lib.mkIf cfg.openclaw.enable openclaw.config)
         (lib.mkIf cfg.cliPackages.enable {
           home.packages = [
             agentPackages.amp
@@ -146,6 +157,9 @@ mkApp {
       options.rawkOS.apps.ai.hermes.enable =
         lib.mkEnableOption "the Hermes agent, its desktop app, and its gateway service";
 
+      options.rawkOS.apps.ai.openclaw.enable =
+        lib.mkEnableOption "the OpenClaw agent and its gateway user service";
+
       options.rawkOS.apps.ai.bb.enable =
         lib.mkEnableOption "the bb agentic IDE and its background user service";
 
@@ -196,6 +210,15 @@ mkApp {
           codex = "codex --approve-for-me";
         };
       };
+    };
+
+  # nix-openclaw's Home Manager module resolves pkgs.openclaw, which must be
+  # its own package: nixpkgs' openclaw is an older, insecure-marked release.
+  # Home Manager shares the system pkgs, so the overlay is applied here.
+  linux.system =
+    { inputs, ... }:
+    {
+      nixpkgs.overlays = [ inputs.nix-openclaw.overlays.default ];
     };
 
   darwin.system =

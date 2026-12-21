@@ -48,6 +48,7 @@ mkCapability {
       };
 
       imports = [
+        inputs.self.appBundles.ai.nixos
         inputs.self.appBundles.cuenv.nixos
         inputs.self.appBundles.devenv.nixos
         inputs.self.nixosModules.android
