@@ -80,7 +80,6 @@ mkApp {
       ];
 
       # Explicit defaults so the session doesn't fall back to whichever app sorts first.
-      # Showtime is installed from Flathub (see flatpak module).
       xdg.mimeApps = {
         enable = true;
         defaultApplications =
@@ -99,13 +98,6 @@ mkApp {
             "image/svg+xml"
             "image/tiff"
             "image/webp"
-          ]
-          // forTypes "org.gnome.Showtime.desktop" [
-            "video/mp4"
-            "video/quicktime"
-            "video/webm"
-            "video/x-matroska"
-            "video/x-msvideo"
           ]
           // forTypes "org.gnome.Decibels.desktop" [
             "audio/aac"

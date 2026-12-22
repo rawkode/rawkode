@@ -8,17 +8,11 @@ mkApp {
   linux.system = _: {
     services.flatpak = {
       enable = true;
-      packages = [
-        "com.github.tchx84.Flatseal"
-        "org.gnome.Showtime"
-        "org.localsend.localsend_app"
-      ];
-    };
-
-    # LocalSend discovery and transfer port.
-    networking.firewall = {
-      allowedTCPPorts = [ 53317 ];
-      allowedUDPPorts = [ 53317 ];
+      update.auto = {
+        enable = true;
+        onCalendar = "weekly";
+      };
+      packages = [ ];
     };
   };
 
@@ -33,9 +27,7 @@ mkApp {
         }
       ];
 
-      packages = [
-        "org.pipewire.Helvum"
-      ];
+      packages = [ ];
     };
   };
 }

@@ -5,22 +5,25 @@ in
 mkApp {
   name = "slack";
 
-  linux.home = {
-    services.flatpak.packages = [
-      "com.slack.Slack"
-    ];
+  linux.home =
+    { lib, pkgs, ... }:
+    let
+      hasSlack = lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.slack;
+    in
+    lib.mkIf hasSlack {
+      home.packages = [ pkgs.slack ];
 
-    xdg = {
-      enable = true;
-      mime.enable = true;
-      mimeApps = {
+      xdg = {
         enable = true;
-        associations.added = {
-          "x-scheme-handler/slack" = [ "com.slack.Slack.desktop" ];
+        mime.enable = true;
+        mimeApps = {
+          enable = true;
+          associations.added = {
+            "x-scheme-handler/slack" = [ "slack.desktop" ];
+          };
         };
       };
     };
-  };
 
   darwin.system =
     { lib, ... }:
