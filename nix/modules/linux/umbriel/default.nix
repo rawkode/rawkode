@@ -457,16 +457,17 @@ mkApp {
 
             # Retarget an active screencast without re-sharing.
             "Mod+S" = once "screencast-set-window";
-            "Mod+Shift+S" = once "screencast-set-output";
             "Mod+Ctrl+S" = once "screencast-clear";
             "Mod+Shift+P" = once "dpms-off";
             # Region capture is copied and saved immediately, then opened in
             # Satty for optional annotation. Mod+Ctrl+P works on keyboards that
             # lack a dedicated Print key; Mod+Shift+4 is what Mac-layout
-            # keyboards (e.g. Keychron) send from their screenshot key.
+            # keyboards (e.g. Keychron) send from their screenshot key, and
+            # Mod+Shift+S is what Windows-layout keyboards (e.g. NuPhy) send.
             "Print" = captureRegion;
             "Mod+Ctrl+P" = captureRegion;
             "Mod+Shift+4" = captureRegion;
+            "Mod+Shift+S" = captureRegion;
             "Mod+Print" = once "spawn noctalia msg screenshot-fullscreen";
             "Ctrl+Print" = once "spawn noctalia msg screenshot-fullscreen";
             "Alt+Print" = once "spawn noctalia msg screenshot-window";
