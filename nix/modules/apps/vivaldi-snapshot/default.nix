@@ -5,24 +5,6 @@ in
 mkApp {
   name = "vivaldi-snapshot";
 
-  linux.home =
-    { lib, ... }:
-    {
-      home.sessionVariables.BROWSER = "vivaldi";
-
-      xdg.mimeApps = {
-        enable = true;
-        defaultApplications = lib.genAttrs [
-          "application/xhtml+xml"
-          "text/html"
-          "x-scheme-handler/about"
-          "x-scheme-handler/http"
-          "x-scheme-handler/https"
-          "x-scheme-handler/unknown"
-        ] (_: [ "vivaldi-snapshot.desktop" ]);
-      };
-    };
-
   linux.system =
     { pkgs, ... }:
     let

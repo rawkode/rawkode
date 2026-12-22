@@ -285,7 +285,10 @@ mkApp {
               };
             }
             {
-              match.app_id = "^vivaldi-snapshot$";
+              match.app_id = [
+                "^firefox(-nightly)?$"
+                "^vivaldi-snapshot$"
+              ];
               default_workspace = 1;
               # Browsers restore their last maximized state on launch; open them
               # at the scrolling layout's default extent instead.

@@ -44,6 +44,7 @@
     antarctical.url = "github:korora-tech/antarctical";
     chinstrap.url = "github:korora-tech/chinstrap";
     eloquawk.url = "github:korora-tech/eloquawk";
+    flipper.url = "github:korora-tech/flipper";
     rockhopper.url = "github:korora-tech/rockhopper";
     dern.url = "github:rawkode-academy/rawkode-academy?dir=projects/dern";
     coreweave = {
@@ -128,6 +129,7 @@
     systems = {
       url = "github:nix-systems/default";
     };
+    firefox-nightly.url = "github:nix-community/flake-firefox-nightly";
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";

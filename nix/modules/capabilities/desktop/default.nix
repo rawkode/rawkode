@@ -59,10 +59,11 @@ mkCapability {
           appBundles.chinstrap.home
           appBundles.eloquawk.home
           appBundles.espanso.home
+          appBundles.firefox-nightly.home
+          appBundles.flipper.home
           appBundles.github-copilot-app.home
           appBundles.rockhopper.home
           appBundles.sonora.home
-          appBundles.vivaldi-snapshot.home
 
           homeModules.dconf-editor
           homeModules.flatpak
@@ -80,6 +81,7 @@ mkCapability {
     inputs.self.nixosModules.bluetooth
     inputs.self.nixosModules.desktop-common
     inputs.self.nixosModules.espanso
+    inputs.self.nixosModules.firefox-nightly
     inputs.self.nixosModules.greetd
     inputs.self.nixosModules.flatpak
     inputs.self.nixosModules.fonts
@@ -100,6 +102,7 @@ mkCapability {
   ];
 
   darwin = with inputs.self; [
+    appBundles.firefox-nightly.darwin
     appBundles.handy.darwin
     appBundles.onepassword.darwin
     appBundles.vivaldi-snapshot.darwin
