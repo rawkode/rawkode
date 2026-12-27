@@ -11,7 +11,7 @@ Use this workflow when investigating a segfault, abort, unexpected exit, or core
 ## 1. List Recent Core Dumps
 
 ```sh
-coredumpctl list --no-pager -n 20
+coredumpctl list --no-pager -r -n 20
 coredumpctl list --no-pager -r -S today
 ```
 

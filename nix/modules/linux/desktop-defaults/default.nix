@@ -89,8 +89,10 @@ mkApp {
           Type = "oneshot";
           RemainAfterExit = true;
           TimeoutStartSec = "10s";
-          # Prefix with '-' so a transient bus error never degrades graphical-session.target.
-          ExecStart = "-${lib.getExe' pkgs.systemd "busctl"} --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true";
+          # Bound busctl below TimeoutStartSec and prefix with '-' so a transient bus
+          # stall or error exits cleanly without marking the unit failed or degrading
+          # graphical-session.target.
+          ExecStart = "-${lib.getExe' pkgs.coreutils "timeout"} 5s ${lib.getExe' pkgs.systemd "busctl"} --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true";
         };
         Install.WantedBy = [ "graphical-session.target" ];
       };
