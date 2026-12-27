@@ -14,9 +14,18 @@ let
   hermesPkgs = inputs.hermes-agent.inputs.nixpkgs.legacyPackages.${system};
 
   # The flake reports 0.0.0 unless told otherwise, which fails every plugin's
-  # requires_hermes. Keep this in step with the tag flake.nix pins.
+  # requires_hermes. Derive the version directly from the locked release tag
+  # in flake.lock so it cannot drift from the pinned input.
+  flakeLock = builtins.fromJSON (builtins.readFile ../../../flake.lock);
+  hermesRef = flakeLock.nodes.hermes-agent.original.ref or "";
+  hermesRefMatch = builtins.match "^v([0-9]+\\.[0-9]+\\.[0-9]+([-.][0-9A-Za-z.]+)?)$" hermesRef;
+  hermesVersion =
+    if hermesRefMatch != null then
+      builtins.head hermesRefMatch
+    else
+      throw "flake.lock hermes-agent input must pin a v<semver> release tag (got '${hermesRef}')";
   package = inputs.hermes-agent.packages.${system}.default.override {
-    version = "1.0.6";
+    version = hermesVersion;
   };
   pythonPackages = package.python.pkgs;
 
@@ -109,6 +118,8 @@ let
   playwrightBrowsers = hermesPkgs.playwright-driver.browsers;
 in
 {
+  inherit package;
+  version = hermesVersion;
   config = {
     services.hermes-agent = {
       enable = true;

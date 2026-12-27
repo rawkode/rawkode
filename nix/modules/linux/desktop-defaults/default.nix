@@ -49,7 +49,7 @@ mkApp {
         };
       };
 
-      # GTK/libadwaita apps and xdg-desktop-portal-gnome still read these keys
+      # GTK/libadwaita apps and xdg-desktop-portal-gtk still read these keys
       # outside GNOME Shell.
       dconf.settings = {
         "org/gnome/desktop/interface" = {
@@ -70,6 +70,29 @@ mkApp {
 
         "org/gtk/gtk4/settings/file-chooser" = file-chooser;
         "org/gtk/settings/file-chooser" = file-chooser;
+      };
+
+      # Enable AT-SPI2 on the session bus outside GNOME Shell so accessibility
+      # clients can inspect windows immediately after login.
+      systemd.user.services.at-spi2-enable = {
+        Unit = {
+          Description = "Enable AT-SPI2 accessibility bus for graphical session";
+          PartOf = [ "graphical-session.target" ];
+          After = [
+            "graphical-session.target"
+            "dbus.socket"
+            "at-spi-dbus-bus.service"
+          ];
+          Wants = [ "at-spi-dbus-bus.service" ];
+        };
+        Service = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          TimeoutStartSec = "10s";
+          # Prefix with '-' so a transient bus error never degrades graphical-session.target.
+          ExecStart = "-${lib.getExe' pkgs.systemd "busctl"} --user set-property org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled b true";
+        };
+        Install.WantedBy = [ "graphical-session.target" ];
       };
 
       home.packages = [

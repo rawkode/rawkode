@@ -21,6 +21,7 @@ mkCapability {
         inputs.self.nixosModules.below
         inputs.self.nixosModules.common
         inputs.self.nixosModules.fish
+        inputs.self.nixosModules.host-metadata
         inputs.self.nixosModules.nushell
         inputs.self.nixosModules.networking
         inputs.self.nixosModules.nix

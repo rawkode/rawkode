@@ -9,7 +9,7 @@ This repository contains a modular NixOS configuration that supports:
 - **Multiple machine configurations** (Framework laptops, desktops, macOS hosts)
 - **Manifest-first machine composition** with capabilities and hardware traits
 - **Modern Nix features** (flakes, home-manager, disko, secure boot)
-- **Wayland-first desktop environment** with the Umbriel compositor and GNOME fallback
+- **Wayland-first desktop environment** with the Umbriel compositor and Noctalia shell
 - **Development-oriented tooling** with comprehensive CLI utilities
 
 ## Architecture
@@ -26,7 +26,7 @@ This repository contains a modular NixOS configuration that supports:
 #### Capabilities (`modules/capabilities/`)
 
 - **foundation**: Core system foundation with Nix, users, shells, networking, and Home Manager support
-- **desktop**: Desktop environment with Umbriel/GNOME, portals, audio, fonts, and desktop apps
+- **desktop**: Desktop environment with Umbriel, Noctalia, portals, audio, fonts, and desktop apps
 - **theming**: Shared Stylix configuration for graphical systems and Home Manager
 - **peripherals-multipass**: Multipass packages, Linux device rules, and macOS signing integration
 - **development**: Development tools and environments
@@ -42,7 +42,7 @@ This repository contains a modular NixOS configuration that supports:
 
 - **Boot**: Lanzaboote (secure boot) + systemd-boot
 - **Disk**: Disko with BTRFS + encryption
-- **Desktop**: Umbriel (Wayland compositor) with Noctalia shell and GNOME fallback
+- **Desktop**: Umbriel (Wayland compositor) with Noctalia shell
 - **Audio**: PipeWire with ALSA/PulseAudio compatibility
 - **Fonts**: Comprehensive font stack with Stylix theming
 - **Security**: TPM2, encrypted storage
@@ -95,7 +95,7 @@ cuenv task check-host
 
 The `kree` and `multipass` inputs use sibling app flakes (`path:../apps/kree` and `path:../apps/multipass`), so evaluation expects this directory to remain inside the containing `rawkode` monorepo checkout.
 
-Multipass is explicitly selected through the `peripherals-multipass` capability on every declared machine, including the work Mac and OrbStack VM. macOS copies the bundle to `~/Applications/Multipass.app` during activation so Spotlight indexes it and Input Monitoring grants survive rebuilds; Linux provides the `multipass` command and application-menu entry. NixOS also installs the narrowly scoped MX Master 4 Bluetooth HID access rule. Rebuild each host to apply the installation. Automatic startup and pairing are not configured: select that computer's mouse slot and pair through the app. Headless VMs receive the package but need a graphical session and Bluetooth device access to use it. NixOS network access still needs firewall configuration for mDNS and the peer TCP port advertised by Multipass (currently selected dynamically); installation does not open a broad port range.
+Multipass is explicitly selected through the `peripherals-multipass` capability on `p4x-desktop-nixos` and `CW-FCXFN4YC0W-L`. macOS copies the bundle to `~/Applications/Multipass.app` during activation so Spotlight indexes it and Input Monitoring grants survive rebuilds; Linux provides the `multipass` command and application-menu entry. NixOS also installs the narrowly scoped MX Master 4 Bluetooth HID access rule. Rebuild each host to apply the installation. Automatic startup and pairing are not configured: select that computer's mouse slot and pair through the app. NixOS network access still needs firewall configuration for mDNS and the peer TCP port advertised by Multipass (currently selected dynamically); installation does not open a broad port range.
 
 On macOS, activate rawkOS before using the Kree or Multipass `nix run` commands. Activation and app launchers share `rawkos-install-app` and `rawkos-sign-app`, which sign and verify a staged copy before replacing the installed app. Development runs of Multipass also use this installation. Signing failure preserves the existing app, and concurrent installs are serialized. Set `rawkOS.darwin.codeSigning.identity` in a machine's modules to use its configured certificate. An Apple-issued identity is recommended for reliable Local Network permission tracking; `p4x-studio` uses its Apple Development identity. Other hosts retain their existing local certificate. Changing identity requires a one-time permission grant for the newly signed apps; rebuilds using the same identity preserve it.
 
@@ -113,7 +113,7 @@ Home Manager configurations are integrated through machine manifests, user modul
 ### Framework Laptop (p4x-framework-nixos)
 
 - **Hardware**: Framework 13 AMD with nixos-hardware integration
-- **Power Management**: Thermald, UPower, suspend-then-hibernate
+- **Power Management**: power-profiles-daemon, UPower, suspend-then-hibernate
 - **Display**: HiDPI (200 DPI) with proper scaling
 - **Input**: Touchpad with natural scrolling and tap-to-click
 - **Security**: Fingerprint reader support

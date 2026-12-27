@@ -31,6 +31,12 @@ Treat this as adaptable guidance, not a fixed workflow. Scale coordination, dele
 - Choose the model and reasoning effort independently for each task or delegated assignment based on its complexity, ambiguity, risk, and evidence burden.
 - Do not hard-code model names, permanent role-to-model mappings, or reasoning levels. Reassess the choice when the work or its risks change, and follow explicit user instructions when provided.
 
+## rawkOS Host Environment
+
+- On NixOS hosts, read `/etc/rawkos/host.json` for structured machine metadata (hostname, capabilities, traits, compositor, shell, GPU/ROCm settings, and OS CLI tools).
+- Load the `rawkos` skill for Umbriel compositor (`umbriel ... --json`), Noctalia shell (`noctalia msg ...`), AT-SPI2 accessibility checks, flake validation (`cuenv task check`, `cuenv task check-host`), and rebuild (`nh`) workflows.
+- Load the `rawkos-diagnose-crash` skill when investigating crashes via `coredumpctl` and `/nix/store` binaries.
+
 ## Scope and Evidence
 
 - Preserve unrelated user work and respect the narrowest reasonable scope.

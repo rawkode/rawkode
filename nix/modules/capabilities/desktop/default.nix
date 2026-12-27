@@ -9,45 +9,13 @@ mkCapability {
     {
       isDarwin,
       lib,
-      pkgs,
       ...
     }:
-    let
-      llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-
-      # Without an explicit password store, Electron cannot detect GNOME Keyring
-      # outside a GNOME session and stores SSH passwords, environment variables
-      # and extension secrets unencrypted.
-      claude-desktop = pkgs.symlinkJoin {
-        name = "claude-desktop";
-        paths = [ llmAgents.claude-desktop ];
-        nativeBuildInputs = [ pkgs.makeWrapper ];
-        postBuild = ''
-          wrapProgram $out/bin/claude-desktop --add-flags "--password-store=gnome-libsecret"
-        '';
-        inherit (llmAgents.claude-desktop) meta;
-      };
-    in
     {
-      home.packages = [
-        llmAgents.orca
-      ]
-      ++ lib.optionals (!isDarwin) [
-        llmAgents.chatgpt
-        claude-desktop
-      ];
-
-      # The desktop launcher may not inherit NIXOS_OZONE_WL from the session.
-      xdg.dataFile."applications/chatgpt.desktop" = lib.mkIf (!isDarwin) {
-        source = pkgs.runCommand "chatgpt-wayland.desktop" { } ''
-          substitute ${llmAgents.chatgpt}/share/applications/chatgpt.desktop "$out" \
-            --replace-fail 'Exec=chatgpt %U' 'Exec=${lib.getExe llmAgents.chatgpt} --ozone-platform=wayland %U'
-        '';
-      };
-
       imports =
         with inputs.self;
         [
+          appBundles.ai-desktop.home
           appBundles.handy.home
           appBundles.onepassword.home
           appBundles.zed.home

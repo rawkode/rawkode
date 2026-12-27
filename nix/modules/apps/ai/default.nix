@@ -105,38 +105,36 @@ mkApp {
       cfg = config.rawkOS.apps.ai;
       agentPackages = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
       skillsDir = ./skills;
-      localSkills = lib.mapAttrs (name: _type: "${skillsDir}/${name}") (
-        lib.filterAttrs (_name: type: type == "directory") (builtins.readDir skillsDir)
-      );
-      skills = localSkills;
-      # Each agent discovers personal skills from its own directory.
-      agentSkillDirs = [
+      localSkills = lib.mapAttrs (name: _type: {
+        source = "${skillsDir}/${name}";
+      }) (lib.filterAttrs (_name: type: type == "directory") (builtins.readDir skillsDir));
+      defaultSkillDirs = [
+        ".agents/skills"
+        ".claude/skills"
         ".codex/skills"
+        ".gemini/config/skills"
         ".copilot/skills"
+        ".config/opencode/skills"
+        ".hermes/skills"
       ];
-      skillFiles = lib.concatMap (
-        name:
-        map (dir: {
-          name = "${dir}/${name}";
-          value = {
-            source = skills.${name};
-            force = true;
-          };
-        }) agentSkillDirs
-      ) (builtins.attrNames skills);
-      # Skills from other repositories, each with the agents that should load it.
-      externalSkills = {
-        security-audit = {
-          source = "${inputs.security-audit-skill}/skills/security-audit";
-          dirs = [
-            ".claude/skills"
-            ".codex/skills"
-            # Read by the Antigravity app, CLI (agy) and IDE.
-            ".gemini/config/skills"
-          ];
+      instructionTargets = [
+        "AGENTS.md"
+        ".agents/AGENTS.md"
+        ".claude/CLAUDE.md"
+        ".codex/AGENTS.md"
+        ".gemini/config/AGENTS.md"
+        ".gemini/GEMINI.md"
+        ".copilot/copilot-instructions.md"
+        ".config/opencode/AGENTS.md"
+      ];
+      instructionFiles = map (target: {
+        name = target;
+        value = {
+          source = ./AGENTS.md;
+          force = true;
         };
-      };
-      externalSkillFiles = lib.concatLists (
+      }) instructionTargets;
+      skillFiles = lib.concatLists (
         lib.mapAttrsToList (
           name: skill:
           map (dir: {
@@ -146,12 +144,37 @@ mkApp {
               force = true;
             };
           }) skill.dirs
-        ) externalSkills
+        ) cfg.skills
       );
+      codexAlias = "codex --approve-for-me --search --config 'commit_attribution=\"This commit was created with the assistance of a LLM.\"'";
+      skillType = lib.types.submodule {
+        options = {
+          source = lib.mkOption {
+            type = lib.types.path;
+            description = "Directory containing the skill definition (for example SKILL.md).";
+          };
+
+          dirs = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = defaultSkillDirs;
+            description = "Home-relative skill directories where this skill entry is linked individually.";
+          };
+        };
+      };
     in
     {
       options.rawkOS.apps.ai.cliPackages.enable = lib.mkEnableOption "AI CLI packages" // {
         default = true;
+      };
+
+      options.rawkOS.apps.ai.skills = lib.mkOption {
+        type = lib.types.attrsOf skillType;
+        default = { };
+        description = ''
+          Declarative agent skills fanned out as per-skill symlinks so
+          unmanaged user skills in ~/.agents/skills and harness directories
+          stay intact.
+        '';
       };
 
       options.rawkOS.apps.ai.hermes.enable =
@@ -186,28 +209,23 @@ mkApp {
       };
 
       config = {
+        rawkOS.apps.ai.skills = localSkills // {
+          security-audit.source = "${inputs.security-audit-skill}/skills/security-audit";
+        };
+
         home.packages = lib.optionals cfg.cliPackages.enable [
           agentPackages.antigravity-hub
           agentPackages.ccusage
         ];
 
-        home.file = builtins.listToAttrs (skillFiles ++ externalSkillFiles) // {
-          "AGENTS.md" = {
-            source = ./AGENTS.md;
-            force = true;
-          };
-          ".codex/AGENTS.md" = {
-            source = ./AGENTS.md;
-            force = true;
-          };
-        };
+        home.file = builtins.listToAttrs (instructionFiles ++ skillFiles);
 
         programs.fish.shellAliases = lib.optionalAttrs cfg.cliPackages.enable {
-          codex = ''codex --approve-for-me --search --config commit_attribution='"This commit was created with the assistance of a LLM."' '';
+          codex = codexAlias;
         };
 
         programs.nushell.shellAliases = lib.optionalAttrs cfg.cliPackages.enable {
-          codex = "codex --approve-for-me";
+          codex = codexAlias;
         };
       };
     };
